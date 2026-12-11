@@ -1,0 +1,16 @@
+:root{color-scheme:dark;--gold:#e8cb8d;--pale:#f5e9cd;--muted:#9aabac;--line:#c7a96b55}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#091116;color:#f4eddf;font-family:Manrope,system-ui,sans-serif}
+body{background:radial-gradient(ellipse at 50% 0%,#233c39 0,#101d24 42%,#091116 82%);min-height:100svh}
+.page-shell{width:min(100%,760px);margin:auto;padding:0 14px;min-height:100svh;display:flex;flex-direction:column}
+.site-header{height:62px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff16}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:#f3e5c7;font:700 13px Cinzel,serif;letter-spacing:1.6px}.brand-star{color:var(--gold);font-size:27px;text-shadow:0 0 17px #e8cb8d88}.brand small{display:block;font:700 8px Manrope,sans-serif;letter-spacing:4px;color:#9daeb1;margin-top:3px}
+.build-tag{font-size:9px;letter-spacing:1.7px;color:#aab8b5}.build-tag span{color:var(--gold)}
+.intro{padding:19px 5px 14px}.kicker{font-size:9px;letter-spacing:2.5px;color:var(--gold);font-weight:800}h1{font:600 clamp(23px,5vw,34px) Cinzel,serif;margin:7px 0 4px;color:#f4e8cc;letter-spacing:.2px}.intro p{margin:0;color:#aab8b2;font-size:11px}
+.game-shell{width:100%;max-width:540px;margin:0 auto;border:1px solid #d5bd8255;background:#101c21;box-shadow:0 18px 65px #0009,0 0 35px #7dbb9b0c;overflow:hidden;position:relative}
+#game-container{width:100%;aspect-ratio:9/16;position:relative;background:#122521;overflow:hidden}
+#game-container canvas{display:block;width:100%!important;height:100%!important;touch-action:manipulation}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--gold);font:13px Cinzel,serif;letter-spacing:2px}
+.under-game{max-width:540px;width:100%;margin:9px auto 0;display:flex;justify-content:space-between;font-size:8px;letter-spacing:1.4px;color:#80918c}.under-game span:first-child{display:flex;align-items:center;gap:6px}.under-game i{width:6px;height:6px;background:#82d5a5;border-radius:50%;box-shadow:0 0 8px #82d5a5}
+footer{margin-top:auto;padding:20px 3px 15px;border-top:1px solid #ffffff12;color:#667b78;font-size:8px;letter-spacing:1.8px;display:flex;justify-content:space-between}
+@media(min-width:650px){.page-shell{padding:0 24px}.site-header{height:70px}.intro{padding-top:25px}.game-shell{max-width:520px}}
+@media(max-height:760px) and (orientation:landscape){.page-shell{max-width:1100px}.intro{padding:8px}.game-shell{max-width:330px}.site-header{height:48px}footer{padding:9px}}

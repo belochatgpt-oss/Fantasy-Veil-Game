@@ -1,36 +1,83 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#101a20">
-<meta name="description" content="Fantasy Veil: defend the ancient Heartroot in a magical world of wonder.">
-<title>Fantasy Veil — The Game</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="./styles.css">
-<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#071611">
+  <meta name="description" content="Enter the Veilbound Grove. Build magical wards, defend the Heartroot, and explore the world of Fantasy Veil.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Fantasy Veil — The Game</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/veil-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<div class="page-shell">
-<header class="site-header">
-<a class="brand" href="./"><span class="brand-star">✦</span><span>FANTASY VEIL<small>THE GAME</small></span></a>
-<div class="build-tag">REALM EXPEDITION <span>·</span> 0.20</div>
-</header>
-<main>
-<section class="intro">
-<div class="kicker">CHAPTER I &nbsp; / &nbsp; THE VEILBOUND GROVE</div>
-<h1>Whispers of the Grove</h1>
-<p>The Heartroot stirs. Keep the ancient sanctuary safe.</p>
-</section>
-<section class="game-shell" aria-label="Playable Fantasy Veil game">
-<div id="game-container"><div class="loading">Awakening the realm…</div></div>
-</section>
-<div class="under-game"><span><i></i> REALM ONLINE</span><span>AN EVER-EXPANDING WORLD</span></div>
-</main>
-<footer>FANTASY VEIL <span>CRAFTED BEYOND THE VEIL</span></footer>
-</div>
-<script src="./src/main.js"></script>
+  <main id="game-root" class="game-root" aria-label="Fantasy Veil game">
+    <canvas id="world" aria-label="The Veilbound Grove battlefield"></canvas>
+
+    <div class="top-hud" id="top-hud" hidden>
+      <div class="hud-brand"><span class="brand-mark">✦</span><span>FANTASY VEIL<small>THE VEILBOUND GROVE</small></span></div>
+      <div class="hud-stat"><small>HEARTROOT</small><strong id="health-value">♥ 20</strong><div class="meter"><i id="health-meter"></i></div></div>
+      <div class="hud-stat"><small>ESSENCE</small><strong id="essence-value">✧ 220</strong></div>
+      <div class="hud-stat"><small>EXPEDITION</small><strong id="wave-value">WAVE 0</strong></div>
+      <div class="hud-actions"><button class="icon-button" id="pause-button" aria-label="Pause">Ⅱ</button><button class="icon-button" id="speed-button" aria-label="Change game speed">1×</button><button class="icon-button" id="fullscreen-button" aria-label="Fullscreen">⛶</button></div>
+    </div>
+
+    <div class="realm-caption" id="realm-caption" hidden><span>CHAPTER I</span><b>WHISPERS OF THE GROVE</b><small id="realm-status">THE HEARTROOT IS WAITING</small></div>
+
+    <div class="bottom-hud" id="bottom-hud" hidden>
+      <div class="build-heading"><span>GUARDIAN WARDS</span><small>SELECT A WARD · THEN TAP A GLIMMERING STONE</small></div>
+      <div class="ward-list" id="ward-list">
+        <button class="ward-card active" data-ward="verdant"><i class="ward-symbol verdant-symbol">❧</i><span><b>VERDANT</b><small>Rapid nature bolts</small><em>✧ 60</em></span></button>
+        <button class="ward-card" data-ward="sunwell"><i class="ward-symbol sunwell-symbol">☼</i><span><b>SUNWELL</b><small>Heavy radiant strikes</small><em>✧ 85</em></span></button>
+        <button class="ward-card" data-ward="aether"><i class="ward-symbol aether-symbol">✧</i><span><b>AETHER</b><small>Long-range arcane shots</small><em>✧ 100</em></span></button>
+      </div>
+      <div class="battle-actions"><button class="soft-button" id="menu-button">✦ REALM MENU</button><div class="selected-info" id="selected-info">Choose a ward to begin building.</div><button class="gold-button" id="wave-button">BEGIN EXPEDITION <span>→</span></button></div>
+    </div>
+
+    <section class="screen title-screen" id="title-screen" aria-labelledby="game-title">
+      <div class="title-backdrop"></div>
+      <div class="title-topline"><span>✦ AN ORIGINAL FANTASY VEIL EXPERIENCE</span><button class="top-install" id="install-button" hidden>INSTALL GAME</button></div>
+      <div class="title-content">
+        <div class="title-emblem"><span>✧</span></div>
+        <p class="eyebrow">CHAPTER I · THE VEILBOUND GROVE</p>
+        <h1 id="game-title">FANTASY <i>VEIL</i></h1>
+        <p class="title-subtitle">WHISPERS OF THE GROVE</p>
+        <p class="title-description">Beyond the veil, an ancient sanctuary calls.<br>Awaken its guardians. Protect the Heartroot.</p>
+        <div class="title-actions">
+          <button class="gold-button primary-play" id="new-game-button">BEGIN NEW EXPEDITION <span>✦</span></button>
+          <button class="menu-button" id="continue-button" hidden>CONTINUE EXPEDITION</button>
+          <div class="menu-grid">
+            <button class="menu-button" data-screen="codex">FIELD CODEX</button>
+            <button class="menu-button" data-screen="howto">HOW TO PLAY</button>
+            <button class="menu-button" data-screen="settings">SETTINGS</button>
+            <button class="menu-button" data-screen="credits">CREDITS</button>
+          </div>
+        </div>
+      </div>
+      <div class="title-footer"><span>REALM EXPEDITION · 0.30</span><span>WONDER · DISCOVERY · DEFEND THE GROVE</span></div>
+    </section>
+
+    <section class="screen sub-screen" id="sub-screen" hidden>
+      <div class="sub-panel">
+        <button class="back-button" id="back-button">← BACK TO REALM</button>
+        <div id="sub-content"></div>
+      </div>
+    </section>
+
+    <section class="screen pause-screen" id="pause-screen" hidden>
+      <div class="dialog-panel"><p class="eyebrow">THE GROVE IS STILL</p><h2>EXPEDITION PAUSED</h2><p>Your guardians are waiting. Take a moment, then return to the grove.</p><button class="gold-button" id="resume-button">RESUME EXPEDITION</button><button class="menu-button" id="pause-menu-button">RETURN TO REALM MENU</button></div>
+    </section>
+
+    <section class="screen result-screen" id="result-screen" hidden>
+      <div class="dialog-panel"><p class="eyebrow">THE VEILBOUND GROVE</p><h2 id="result-title">THE GROVE HAS FALLEN</h2><p id="result-copy">The Heartroot needs its guardians.</p><button class="gold-button" id="retry-button">TRY AGAIN</button><button class="menu-button" id="result-menu-button">RETURN TO TITLE</button></div>
+    </section>
+
+    <div class="orientation-hint" id="orientation-hint" hidden><div class="rotate-symbol">↻</div><b>TURN YOUR DEVICE</b><span>Fantasy Veil is designed for landscape play.</span><button id="portrait-play-button">CONTINUE ANYWAY</button></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+  <script src="./src/main.js" defer></script>
 </body>
 </html>

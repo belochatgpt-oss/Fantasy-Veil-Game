@@ -11,7 +11,7 @@ concurrency:
   group: pages
   cancel-in-progress: true
 jobs:
-  deploy:
+  validate-and-deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -21,6 +21,16 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate game JavaScript
         run: node --check src/main.js
+      - name: Validate offline worker
+        run: node --check service-worker.js
+      - name: Validate web app manifest
+        run: python -m json.tool manifest.webmanifest > /dev/null
+      - name: Check full-screen game shell
+        run: |
+          test -f index.html
+          grep -q 'id="title-screen"' index.html
+          grep -q 'id="world"' index.html
+          ! grep -q 'cdn.jsdelivr.net/npm/phaser' index.html
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site

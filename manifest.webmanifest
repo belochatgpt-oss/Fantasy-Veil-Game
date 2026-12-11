@@ -1,0 +1,14 @@
+{
+  "name": "Fantasy Veil — The Game",
+  "short_name": "Fantasy Veil",
+  "description": "Explore the Veilbound Grove and defend the Heartroot.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#071611",
+  "theme_color": "#071611",
+  "icons": [
+    { "src": "./assets/veil-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

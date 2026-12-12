@@ -160,7 +160,8 @@ export class Render2DFixed extends RenderBackend{
  }
  async init(map,world,session){
   this.map=map;this.world=world;this.session=session;this.worldW=map.size.width+this.margin*2;this.worldD=map.size.depth+this.margin*2;
-  const bake=await this.cache.getOrCreate(map,this.margin,async()=>makeMapBake(map,this.margin).canvas);
+  const bakeVersion=this.config.cameraModes?.bakeVersion||MAP_BAKE_VERSION;
+  const bake=await this.cache.getOrCreate(map,this.margin,async()=>makeMapBake(map,this.margin).canvas,bakeVersion);
   this.image=bake.image;this.bakeKey=bake.key;this.bakeCached=bake.cached;this.resize();
  }
  syncEntities(session){this.session=session}
@@ -188,14 +189,12 @@ export class Render2DFixed extends RenderBackend{
  enemyTexture(id){let sprite=this.enemySprites.get(id);if(!sprite){sprite=makeEnemySprite(id);this.enemySprites.set(id,sprite)}return sprite}
  wardTexture(id,tier){const key=id+':'+tier;let sprite=this.wardSprites.get(key);if(!sprite){sprite=makeWardSprite(id,tier);this.wardSprites.set(key,sprite)}return sprite}
  drawBackground(time){
-  const ctx=this.ctx,w=this.viewWidth,h=this.viewHeight,bg=ctx.createLinearGradient(0,0,w,h);
-  bg.addColorStop(0,'#294f39');bg.addColorStop(.5,'#12382a');bg.addColorStop(1,'#071f1a');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
-  const vignette=ctx.createRadialGradient(w*.5,h*.5,Math.min(w,h)*.15,w*.5,h*.5,Math.max(w,h)*.73);
-  vignette.addColorStop(0,'#071a1000');vignette.addColorStop(1,'#03130ea9');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
-  ctx.globalAlpha=.14;
-  for(let i=0;i<9;i++){const x=(i*.137*w+Math.sin(time*.00002+i)*20)%w,y=(i*.241*h+Math.cos(time*.000016+i)*18)%h;
-   const g=ctx.createRadialGradient(x,y,0,x,y,Math.max(w,h)*.17);g.addColorStop(0,'#b8dca7');g.addColorStop(1,'#b8dca700');
-   ctx.fillStyle=g;ctx.fillRect(x-Math.max(w,h)*.17,y-Math.max(w,h)*.17,Math.max(w,h)*.34,Math.max(w,h)*.34)}
+  const ctx=this.ctx,w=this.viewWidth,h=this.viewHeight;
+  ctx.fillStyle='#0a2419';ctx.fillRect(0,0,w,h);
+  // Soft drifting pollen uses cached solid colours; the static map holds the vignette.
+  ctx.globalAlpha=.13;
+  for(let i=0;i<14;i++){const x=(i*.137*w+Math.sin(time*.00025+i)*14)%w,y=(i*.241*h+Math.cos(time*.00019+i)*11)%h;
+   ctx.fillStyle=i%3===0?'#e6d49b':'#b8dca7';ctx.beginPath();ctx.arc(x,y,1.4+(i%3)*.45,0,Math.PI*2);ctx.fill()}
   ctx.globalAlpha=1;
  }
  drawWard(tower){
@@ -223,9 +222,8 @@ export class Render2DFixed extends RenderBackend{
  }
  drawProjectile(p){
   const point=this.mapToScreen(p.position.x,p.position.z),ctx=this.ctx,color='#'+(p.color>>>0).toString(16).padStart(6,'0');
-  ctx.save();ctx.globalCompositeOperation='lighter';const glow=ctx.createRadialGradient(point.x,point.y,1,point.x,point.y,16);
-  glow.addColorStop(0,color+'bb');glow.addColorStop(1,color+'00');ctx.fillStyle=glow;ctx.beginPath();ctx.arc(point.x,point.y,16,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle=color;ctx.beginPath();ctx.arc(point.x,point.y,4,0,Math.PI*2);ctx.fill();ctx.restore();this.canvasOps+=2;
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.2;ctx.fillStyle=color;ctx.beginPath();ctx.arc(point.x,point.y,11,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=1;ctx.fillStyle=color;ctx.beginPath();ctx.arc(point.x,point.y,4,0,Math.PI*2);ctx.fill();ctx.restore();this.canvasOps+=2;
  }
  drawEffects(){
   const effects=this.session.effects,ctx=this.ctx;

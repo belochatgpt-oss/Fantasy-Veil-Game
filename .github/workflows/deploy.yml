@@ -27,6 +27,8 @@ jobs:
         run: npm run check:js
       - name: Validate service worker
         run: node --check service-worker.js
+      - name: Validate performance architecture
+        run: npm run check:performance
       - name: Validate all content JSON
         run: npm run check:content
       - name: Validate manifest

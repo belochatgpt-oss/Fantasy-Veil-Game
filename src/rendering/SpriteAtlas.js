@@ -66,7 +66,7 @@ export class SpriteAtlas{
    request.onsuccess=()=>resolve(true);request.onerror=()=>resolve(false);
   });
  }
- async buildCached(key,entries){
+ async buildCached(key,entriesOrFactory){
   const cached=await this.readCache(key);
   if(cached?.blob&&typeof createImageBitmap==='function'){
    try{
@@ -74,6 +74,7 @@ export class SpriteAtlas{
     this.width=cached.width;this.height=cached.height;this.cached=true;return this;
    }catch{}
   }
+  const entries=typeof entriesOrFactory==='function'?entriesOrFactory():entriesOrFactory;
   this.build(entries);this.cached=false;await this.writeCache(key);return this;
  }
  build(entries){

@@ -5,6 +5,7 @@ import {GameState} from '../core/GameState.js';
 import {FixedLoop} from '../core/FixedLoop.js';
 import {TextureFactory} from '../rendering/TextureFactory.js';
 import {Renderer3D} from '../rendering/Renderer3D.js';
+import {RenderModeManager} from '../rendering/RenderModeManager.js';
 import {DioramaWorld} from '../rendering/DioramaWorld.js';
 import {WardFactory} from '../rendering/WardFactory.js';
 import {EnemyFactory} from '../rendering/EnemyFactory.js';
@@ -19,7 +20,7 @@ import {registerDefaultBehaviors,BehaviorRegistry} from '../core/BehaviorRegistr
 const $=id=>document.getElementById(id);
 export class GameApp{
  constructor(){
-  this.events=new EventBus();this.state=new GameState();this.registry=new ContentRegistry();this.saveManager=new SaveManager();this.forcePortrait=false;this.currentBuildTower='verdant';this.currentMapId='veiled-grove';this.session=null;this.world=null;this.loop=null;this.runSave=null;this.hasSave=false;this.lastHud=0;this.introProgress=0;this.behaviors=registerDefaultBehaviors(new BehaviorRegistry());
+  this.events=new EventBus();this.state=new GameState();this.registry=new ContentRegistry();this.saveManager=new SaveManager();this.forcePortrait=false;this.currentBuildTower='verdant';this.currentMapId='veiled-grove';this.session=null;this.world=null;this.loop=null;this.renderModes=null;this.runSave=null;this.hasSave=false;this.lastHud=0;this.introProgress=0;this.behaviors=registerDefaultBehaviors(new BehaviorRegistry());
  }
  progress(value,status,detail){
   $('boot-progress').style.width=Math.round(value*100)+'%';$('boot-status').textContent=status;$('boot-detail').textContent=detail;
@@ -31,7 +32,7 @@ export class GameApp{
    const webgl=document.createElement('canvas').getContext('webgl2');if(!webgl)throw new Error(this.registry.data.locale.messages.webgl);
    this.progress(.3,'SHAPING THE DIORAMA','Preparing the Three.js renderer…');
    if('serviceWorker' in navigator)navigator.serviceWorker.register('./service-worker.js').catch(error=>console.warn('Offline cache unavailable:',error));
-   const root=$('game-root');this.renderer=new Renderer3D(root,$('game-canvas'),'Ultra');this.renderer.setPresets(this.registry.data.config.quality);this.renderer.setPerformanceConfig(this.registry.data.config.performance);$('game-canvas').addEventListener('pointerup',event=>this.selectAt(event));
+   const root=$('game-root');this.renderer=new Renderer3D(root,$('game-canvas'),'Ultra');this.renderer.setPresets(this.registry.data.config.quality);this.renderer.setPerformanceConfig(this.registry.data.config.performance);$('game-canvas').addEventListener('pointerup',event=>this.selectAt(event));$('game-canvas-2d').addEventListener('pointerup',event=>this.selectAt(event));
    this.progress(.38,'PAINTING THE WORLD','Generating high-resolution PBR surfaces…');
    this.textures=new TextureFactory(this.renderer.renderer);this.renderer.setTextureStatsSource(this.textures);
    this.progress(.46,'REMEMBERING YOUR JOURNEY','Loading Expedition progress…');
@@ -41,6 +42,10 @@ export class GameApp{
    this.mapLoader=new MapLoader(this.registry,(scene,map,textures,quality,events)=>new DioramaWorld(scene,map,textures,quality,events));
    this.progress(.57,'RAISING THE ISLAND','Building the Veilbound Grove…');
    await this.loadMap('veiled-grove');
+   const storedMode=this.profile.settings.cameraMode||localStorage.getItem('fantasy-veil-camera-mode')||this.registry.data.config.cameraModes?.default||'free25d';
+   this.renderModes=new RenderModeManager(this.renderer,root,$('game-canvas-2d'),this.registry.data.config);
+   await this.renderModes.init(this.map,this.world,this.session,storedMode);
+   this.profile.settings.cameraMode=storedMode;
    this.ui=new UIController(this,this.registry,this.events);
    this.story=new StorySystem({chapters:{1:this.registry.data.chapter1,2:this.registry.data.chapter2},events:this.events,profile:this.profile,onDialogue:(line,meta)=>this.ui.showDialogue(line,meta)});
    this.installEvents();
@@ -62,15 +67,18 @@ export class GameApp{
   if(this.session){this.session.dispose();this.session=null}
   if(this.world){this.world.dispose();this.world=null}
   this.currentMapId=mapId;
-  const result=await this.mapLoader.load(mapId,this.renderer,this.textures,this.registry.data.config.quality[this.profile.settings.quality||'Ultra'],this.events);
+  const shell=this.registry.data.config.worldShell||{};
+  const quality={...this.registry.data.config.quality[this.profile.settings.quality||'Ultra'],worldMargin:shell.margin??36,terrainBuffer:shell.terrainBuffer??10,shellTreeCount:shell.treeCount??190,shellMountainCount:shell.mountainCount??34};
+  const result=await this.mapLoader.load(mapId,this.renderer,this.textures,quality,this.events);
   this.map=result.map;this.world=result.world;
   this.renderer.scene.background.set(this.map.lighting.sky);this.renderer.scene.fog.color.set(this.map.lighting.fog);
   this.renderer.ambient.color.set(this.map.lighting.ambient);this.renderer.ambient.intensity=this.map.lighting.ambientIntensity;
   this.renderer.sun.color.set(this.map.lighting.sun);this.renderer.sun.intensity=this.map.lighting.sunIntensity;
-  this.renderer.target.set(...this.map.camera.target);this.renderer.setMapBounds(this.map.size.width,this.map.size.depth,this.map.camera);this.renderer.cameraController.setZoom(this.map.camera.zoom||1);this.renderer.updateCamera();
+  this.renderer.target.set(...this.map.camera.target);this.renderer.setMapBounds(this.map.size.width,this.map.size.depth,this.map.camera,this.registry.data.config.worldShell?.margin??36);this.renderer.cameraController.setZoom(this.map.camera.zoom||1);this.renderer.updateCamera();
   this.wardFactory=new WardFactory(this.textures,this.renderer.scene);this.enemyFactory=new EnemyFactory(this.renderer.scene,this.textures,this.renderer.camera,{capacity:this.registry.data.config.performance.maxEnemyHealthBars||256});
   this.session=new BattleSession({world:this.world,renderer:this.renderer,registry:this.registry,wardFactory:this.wardFactory,enemyFactory:this.enemyFactory,events:this.events,config:this.registry.data.config,progression:this.progression});
   this.session.essenceChanged();
+  if(this.renderModes)await this.renderModes.attach(this.map,this.world,this.session);
  }
  installEvents(){
   this.events.on('onTowerBuilt',()=>this.saveRun());
@@ -97,7 +105,7 @@ export class GameApp{
   this.session.paused=false;this.session.gameOver=false;
   if(restore)this.session.restore(restore);else this.session.essenceChanged();
   if(this.state.current!=='Playing')this.state.set('Playing',true);
-  this.introProgress=0;this.renderer.cameraController.setZoom(.84);
+  this.introProgress=0;if(this.renderModes.mode==='free25d')this.renderer.cameraController.setZoom(.84);
   this.ui.enterGame();this.ui.refreshHUD();this.story?.startChapter(this.map.chapter);
   await Promise.allSettled([audioPromise,fullPromise,lockPromise]);
  }
@@ -128,12 +136,33 @@ export class GameApp{
  castAbility(id){if(!this.session)return;const ok=this.session.castAbility(id);if(!ok)this.ui.toast('ABILITY IS RECHARGING');this.ui.refreshHUD()}
  setSpeed(){const s=this.session;if(!s)return 1;s.speed=s.speed===1?2:s.speed===2?3:1;return s.speed}
  setQuality(name){if(!this.registry.data.config.quality[name])return;this.renderer.applyQuality(name);this.profile.settings.quality=name;this.progression.updateSettings({quality:name});this.ui.toast('RENDER QUALITY · '+name)}
+ async setCameraMode(mode){if(!this.renderModes)return false;const changed=await this.renderModes.switchTo(mode,true);this.profile.settings.cameraMode=mode;try{localStorage.setItem('fantasy-veil-camera-mode',mode)}catch{}this.progression.updateSettings({cameraMode:mode});this.ui?.refreshCameraMode();if(changed)this.ui?.toast(mode==='fixed2d'?'CAMERA · 2D FIXED':'CAMERA · 2.5D FREE');return changed}
+ recenterCamera(){this.renderModes?.recenter()}
  async fullscreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen?.()}catch{}}
  buyTalent(id,cost){const ok=this.progression.buyTalent(id,cost);if(ok){this.profile=this.progression.profile;this.ui.toast('TALENT AWAKENED');this.ui.buildWardCards()}return ok}
  async lockLandscape(){try{await screen.orientation?.lock?.('landscape')}catch{this.ui?.toast('Rotate your device for landscape play')}}
  async requestWakeLock(){try{this.wakeLock=await navigator.wakeLock?.request?.('screen')}catch{}}
  selectAt(event){
   if(!this.session||this.session.paused||this.session.gameOver)return;
+  const mode=this.renderModes?.mode||'free25d';
+  if(mode==='fixed2d'){
+   const point=this.renderModes.screenToWorld(event.clientX,event.clientY);if(!point)return;
+   let nearestSlot=null,slotDistance=1.35*1.35;
+   for(let i=0;i<this.world.slots.length;i++){
+    const slot=this.world.slots[i],dx=slot.position.x-point.x,dz=slot.position.z-point.z,d=dx*dx+dz*dz;
+    if(d<slotDistance){nearestSlot=slot;slotDistance=d}
+   }
+   if(nearestSlot){
+    if(!nearestSlot.userData.occupied){const ok=this.session.placeWard(nearestSlot.userData.slot,this.currentBuildTower);if(!ok)this.ui.toast('UNABLE TO PLACE THIS WARD');this.ui.refreshHUD();return}
+   }
+   let nearestTower=null,towerDistance=1.2*1.2;
+   for(let i=0;i<this.session.towers.length;i++){
+    const tower=this.session.towers[i],dx=tower.model.position.x-point.x,dz=tower.model.position.z-point.z,d=dx*dx+dz*dz;
+    if(d<towerDistance){nearestTower=tower;towerDistance=d}
+   }
+   if(nearestTower){this.session.selectTower(nearestTower);this.ui.showTower(nearestTower);return}
+   this.session.selectTower(null);this.ui.showTower(null);return;
+  }
   if(this.renderer.lastGestureMoved){this.renderer.lastGestureMoved=false;return}
   const slotHits=this.renderer.pick(event,this.world.slotHitObjects||[]);
   if(slotHits.length){
@@ -148,11 +177,18 @@ export class GameApp{
  debugSkipWave(){if(this.session){this.session.waves.queue=[];for(const e of [...this.session.enemies])this.session.killEnemy(e);this.session.waves.active=0;this.session.waves.checkClear(({wave,reward})=>this.session.clearWave(reward,wave));this.ui.toast('DEBUG · WAVE SKIPPED')}}
  update(dt){
   const simulationStart=performance.now();
-  if(this.session){this.world.update(dt,performance.now());this.session.update(dt,performance.now());}
+  if(this.session){
+   if(this.renderModes?.mode!=='fixed2d')this.world.update(dt,performance.now());
+   this.session.update(dt,performance.now());
+   if(this.renderModes?.mode==='free25d')this.renderer.cameraController.update(dt);
+  }
   this.renderer?.recordSimulationCPU(performance.now()-simulationStart);
-  if(this.introProgress<1&&this.state.current==='Playing'){this.introProgress=Math.min(1,this.introProgress+dt/2.4);this.renderer.cameraController.setZoom(.84+.16*this.introProgress)}
+  if(this.introProgress<1&&this.state.current==='Playing'){
+   this.introProgress=Math.min(1,this.introProgress+dt/2.4);
+   if(this.renderModes?.mode==='free25d')this.renderer.cameraController.setZoom(.84+.16*this.introProgress);
+  }
   if(this.session&&performance.now()-this.lastHud>300){this.ui.refreshHUD();this.lastHud=performance.now()}
  }
- draw(alpha,delta){this.renderer.render(delta,performance.now(),this.session);this.ui?.updateDebug()}
- dispose(){this.loop?.stop();this.session?.dispose();this.world?.dispose();this.renderer?.dispose();this.textures?.dispose()}
+ draw(alpha,delta){this.renderModes?.renderFrame(delta,performance.now(),this.session);this.ui?.updateDebug()}
+ dispose(){this.loop?.stop();this.session?.dispose();this.world?.dispose();this.renderModes?.dispose();this.textures?.dispose()}
 }

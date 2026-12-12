@@ -34,6 +34,7 @@ export class RenderModeManager{
   this.mode=mode;
   this.session?.setRenderMode(mode);
   this.setVisible(mode,animate);
+  if(this.profilerVisible){if(mode==='fixed2d'){this.renderer.setProfilerVisible(false);this.fixed.setProfilerVisible(true)}else{this.fixed.setProfilerVisible(false);this.renderer.setProfilerVisible(true)}}
   return true;
  }
  setVisible(mode,animate=true){

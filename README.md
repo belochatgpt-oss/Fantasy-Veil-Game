@@ -1,6 +1,6 @@
 # Fantasy Veil — The Game
 
-**Version 0.40 — The Realm Reawakened**
+**Version 0.41 — The Living Diorama**
 
 A mobile-first fantasy tower-defense game built as a true 2.5D Three.js diorama. The game preserves the living enchanted-grove theme and its Heartroot, Essence, Guardian Wards, and Expedition terminology while providing a reusable content-driven foundation for future story chapters, custom units, maps, and mechanics.
 
@@ -10,11 +10,11 @@ https://belochatgpt-oss.github.io/Fantasy-Veil-Game/
 
 On Android, open the website in Chrome, choose **Begin Expedition**, and allow fullscreen/landscape when the browser offers it. Add the site to the home screen for an app-like launch. The first visit needs an internet connection to load the pinned Three.js 0.180.0 modules; the service worker caches the app shell and Three.js modules after they have loaded successfully once.
 
-## Version 0.40 highlights
+## Version 0.41 highlights
 
 - Three.js 0.180.0 / WebGL2 rendering with an orthographic tilted diorama camera, ACES tone mapping, soft shadows, SSAO, bloom, vignette and subtle tilt-shift finishing.
 - Raised floating-island map with height-varied terrain, visible layered cliffs and roots, curved inset roads, branching ground routes, an air lane, water edges, build-slot pedestals and a glowing Heartroot.
-- Procedural 1024px world PBR maps and 2048px hero gold/crystal maps, with albedo, normal, roughness, height/bump and emissive channels; foliage also has shader-driven wind motion.
+- Forest tree trunks, branch structures and multi-cluster canopies are now batched into instanced meshes with seeded size, hue and silhouette variation; the ancient road is recessed further into the terrain to strengthen the diorama depth read.\n- Procedural 1024px world PBR maps and 2048px hero gold/crystal maps, with albedo, normal, roughness, height/bump and emissive channels; foliage also has shader-driven wind motion.
 - Procedural 3D trees, ruins, lanterns, flowers, rocks, ferns, mushrooms, runestones, Guardian Ward structures, and enemy models.
 - Six data-defined Guardian Wards, eleven enemy families, three damage families, resistances, status effects, Tier I–III upgrades, Tier III A/B specializations, targeting modes and sell/refund.
 - Ground and flying lanes, branching route selection, high-ground and sacred-stone bonuses, enemy healing/shields/splitting/stealth, and chapter bosses with phase changes.

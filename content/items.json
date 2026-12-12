@@ -1,0 +1,5 @@
+{
+  "heartrootMemory":{"id":"heartrootMemory","name":"Heartroot Memory","type":"talent","maxRank":5,"cost":1,"effect":"heartroot-health","amount":2,"lore":"A remembered root strengthens the sanctuary."},
+  "essenceHarvest":{"id":"essenceHarvest","name":"Essence Harvest","type":"talent","maxRank":5,"cost":1,"effect":"starting-essence","amount":15,"lore":"The grove gathers more of the light left by defeated rift-creatures."},
+  "wardResonance":{"id":"wardResonance","name":"Ward Resonance","type":"talent","maxRank":5,"cost":1,"effect":"ward-damage","amount":0.05,"lore":"Old runes teach the Guardian Wards to sing together."}
+}

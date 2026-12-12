@@ -26,5 +26,5 @@ export class ContentRegistry {
   }
   tower(id){return this.data.towers[id]}
   enemy(id){return this.data.enemies[id]}
-  map(id){return this.data[id]||this.data.grove}
+  map(id){if(this.data[id])return this.data[id];return [this.data.grove,this.data.skywater].find(m=>m?.id===id)||this.data.grove}
 }

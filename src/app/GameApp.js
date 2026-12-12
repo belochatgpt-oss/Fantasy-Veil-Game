@@ -31,7 +31,7 @@ export class GameApp{
    const webgl=document.createElement('canvas').getContext('webgl2');if(!webgl)throw new Error(this.registry.data.locale.messages.webgl);
    this.progress(.3,'SHAPING THE DIORAMA','Preparing the Three.js renderer…');
    if('serviceWorker' in navigator)navigator.serviceWorker.register('./service-worker.js').catch(error=>console.warn('Offline cache unavailable:',error));
-   const root=$('game-root');this.renderer=new Renderer3D(root,$('game-canvas'),'Ultra');this.renderer.setPresets(this.registry.data.config.quality);$('game-canvas').addEventListener('pointerup',event=>this.selectAt(event));
+   const root=$('game-root');this.renderer=new Renderer3D(root,$('game-canvas'),'Ultra');this.renderer.setPresets(this.registry.data.config.quality);this.renderer.setPerformanceConfig(this.registry.data.config.performance);$('game-canvas').addEventListener('pointerup',event=>this.selectAt(event));
    this.progress(.38,'PAINTING THE WORLD','Generating high-resolution PBR surfaces…');
    this.textures=new TextureFactory(this.renderer.renderer);this.renderer.setTextureStatsSource(this.textures);if(new URLSearchParams(location.search).has('profile'))this.renderer.setProfilerVisible(true);
    this.progress(.46,'REMEMBERING YOUR JOURNEY','Loading Expedition progress…');

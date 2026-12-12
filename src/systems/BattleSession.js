@@ -44,7 +44,7 @@ export class BattleSession{
   const pos=slot.position.clone();pos.y+=.08;const model=this.wardFactory.create(def,pos,slotIndex);
   const bonus=slot.userData.bonus;
   const behaviours=Object.fromEntries(def.behaviors.map(k=>[k,true]));
-  const tower={id:'ward-'+(++this._towerId|| (this._towerId=1)),def,model,slot,slotIndex,level:1,branch:null,range:def.range*(bonus==='high-ground'?1+(slot.userData.data.bonusValue||0):1),damage:def.damage*this.talentDamage*(bonus==='sacred-stone'?1+(slot.userData.data.bonusValue||0):1),fireRate:def.fireRate,cooldown:.25,behaviours,bonus,cost:def.cost,selected:false,targetMode:this.targetMode};
+  const tower={id:'ward-'+(++this._towerId|| (this._towerId=1)),def,model,slot,slotIndex,level:1,branch:null,position:model.position.clone(),range:def.range*(bonus==='high-ground'?1+(slot.userData.data.bonusValue||0):1),damage:def.damage*this.talentDamage*(bonus==='sacred-stone'?1+(slot.userData.data.bonusValue||0):1),fireRate:def.fireRate,cooldown:.25,behaviours,bonus,cost:def.cost,selected:false,targetMode:this.targetMode};
   this.towers.push(tower);this.events.emit('onTowerBuilt',{tower,slot:slot.userData.data,towerId});this.essenceChanged();this.selectTower(tower);return true;
  }
  selectTower(tower){if(this.selectedTower)this.selectedTower.selected=false;this.selectedTower=tower||null;if(tower)tower.selected=true;this.events.emit('onTowerSelected',{tower});}
@@ -87,13 +87,13 @@ export class BattleSession{
  spawnEnemy(def,wave,pathId=null){
   const candidates=def.lane==='air'?this.airPaths:this.groundPaths;let path=null;if(pathId){for(let i=0;i<candidates.length;i++)if(candidates[i].id===pathId){path=candidates[i];break}}if(!path)path=this.rng.pick(candidates.length?candidates:this.world.pathCurves);
   const difficulty=1+(wave-1)*this.config.difficulty.enemyHealthPerWave;
-  const model=this.enemyFactory.create(def,def.id==='boss'?1.12:1);const start=path.curve.getPointAt(0);model.position.copy(start);model.position.y+=.08;
-  const enemy={id:Math.random().toString(36).slice(2),def,model,path,pathLength:path.curve.getLength(),progress:0,hp:def.health*difficulty,maxHp:def.health*difficulty,speed:(def.speed||1)*this.config.difficulty.enemySpeedPerWave*0+2.0*(def.speed||1)*(1+(wave-1)*this.config.difficulty.enemySpeedPerWave),air:def.lane==='air',statuses:new Map(),dead:false,reached:false,position:model.position,supportTimer:4,phase:1};
+  const model=this.enemyFactory.create(def,def.id==='boss'?1.12:1),position=path.curve.getPointAt(0,new THREE.Vector3());position.y+=.08;model.position.copy(position);
+  const enemy={id:Math.random().toString(36).slice(2),def,model,path,pathLength:path.curve.getLength(),progress:0,hp:def.health*difficulty,maxHp:def.health*difficulty,speed:(def.speed||1)*this.config.difficulty.enemySpeedPerWave*0+2.0*(def.speed||1)*(1+(wave-1)*this.config.difficulty.enemySpeedPerWave),air:def.lane==='air',statuses:new Map(),dead:false,reached:false,position,supportTimer:4,phase:1};
   enemy.activeIndex=this.enemies.length;this.enemies.push(enemy);this.events.emit('onEnemySpawned',{enemyId:def.id,enemy,wave});return enemy;
  }
  chooseTarget(tower){
   const canAir=tower.behaviours.antiAir||tower.def.damageType==='arcane',mode=tower.targetMode||this.targetMode;
-  const tx=tower.model.position.x,ty=tower.model.position.y,tz=tower.model.position.z,rangeSq=tower.range*tower.range;
+  const tx=tower.position.x,ty=tower.position.y,tz=tower.position.z,rangeSq=tower.range*tower.range;
   let best=null,bestScore=mode==='last'?Infinity:-Infinity;
   for(let i=0;i<this.enemies.length;i++){
    const enemy=this.enemies[i];if(enemy.dead||enemy.reached||(!canAir&&enemy.air))continue;
@@ -111,11 +111,11 @@ export class BattleSession{
  }
  isRevealed(enemy){
   const x=enemy.position.x,y=enemy.position.y,z=enemy.position.z;
-  for(let i=0;i<this.towers.length;i++){const tower=this.towers[i];if(tower.def.id!=='sunwell')continue;const dx=tower.model.position.x-x,dy=tower.model.position.y-y,dz=tower.model.position.z-z;if(dx*dx+dy*dy+dz*dz<(tower.range+2)*(tower.range+2))return true}
+  for(let i=0;i<this.towers.length;i++){const tower=this.towers[i];if(tower.def.id!=='sunwell')continue;const dx=tower.position.x-x,dy=tower.position.y-y,dz=tower.position.z-z;if(dx*dx+dy*dy+dz*dz<(tower.range+2)*(tower.range+2))return true}
   return false;
  }
  fire(tower,target){
-  const start=this.projectileStart.copy(tower.model.position);start.y+=1.7;
+  const start=this.projectileStart.copy(tower.position);start.y+=1.7;
   const projectileId=tower.def.id==='sunwell'||tower.def.id==='emberbloom'?'sunwellFlare':tower.def.id==='aether'||tower.def.id==='moonwell'?'aetherShard':'verdantBolt';
   const definition=this.registry.data.projectiles[projectileId]||this.registry.data.projectiles.verdantBolt;
   const color=parseInt(definition.color.replace('#',''),16);
@@ -197,8 +197,8 @@ export class BattleSession{
 
    const slow=this.status.multiplier(e),stunned=this.status.prevented(e);
    if(!stunned)e.progress=Math.min(1,e.progress+(e.speed*slow*dt)/Math.max(1,e.pathLength));
-   e.path.curve.getPointAt(e.progress,e.model.position);e.model.position.y+=.08;e.position=e.model.position;
-   if(this.renderMode!=='fixed2d')e.model.visible=!e.def.behaviors.includes('stealth')||this.isRevealed(e);
+   e.path.curve.getPointAt(e.progress,e.position);e.position.y+=.08;
+   if(this.renderMode!=='fixed2d'){e.model.position.copy(e.position);e.model.visible=!e.def.behaviors.includes('stealth')||this.isRevealed(e);}
    if(e.def.behaviors.includes('bossPhases')&&e.hp<e.maxHp*.5&&e.phase===1){e.phase=2;e.speed*=1.28;this.events.emit('onBossPhase',{phase:2,enemy:e});this.effect(e.position,0xe7c785,3)}
    if(this.renderMode!=='fixed2d'){this.enemyFactory.setHealth(e.model,e.hp/e.maxHp);this.enemyFactory.update(e.model,dt,time,true)}
 
@@ -217,8 +217,8 @@ export class BattleSession{
    for(let i=0;i<this.towers.length;i++)this.towers[i].auraBoost=1;
    for(let i=0;i<this.towers.length;i++){
     const support=this.towers[i];if(!(support.behaviours.support||support.def.role==='support-buff'))continue;
-    const sx=support.model.position.x,sy=support.model.position.y,sz=support.model.position.z,rangeSq=support.range*support.range;
-    for(let j=0;j<this.towers.length;j++){const other=this.towers[j];if(other===support)continue;const dx=other.model.position.x-sx,dy=other.model.position.y-sy,dz=other.model.position.z-sz;if(dx*dx+dy*dy+dz*dz<rangeSq)other.auraBoost=Math.max(other.auraBoost,1.18)}
+    const sx=support.position.x,sy=support.position.y,sz=support.position.z,rangeSq=support.range*support.range;
+    for(let j=0;j<this.towers.length;j++){const other=this.towers[j];if(other===support)continue;const dx=other.position.x-sx,dy=other.position.y-sy,dz=other.position.z-sz;if(dx*dx+dy*dy+dz*dz<rangeSq)other.auraBoost=Math.max(other.auraBoost,1.18)}
    }
    this.auraUpdateTimer=.2;
   }

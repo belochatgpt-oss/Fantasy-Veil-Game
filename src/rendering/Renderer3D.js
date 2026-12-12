@@ -48,6 +48,7 @@ export class Renderer3D{
   this.onOrientationChange=()=>this.resize();window.addEventListener('orientationchange',this.onOrientationChange);
   this.cameraController=new CameraController(this,canvas);
   this.createProfiler();
+   this.profileVisible=false;
   this.gpuExtension=this.renderer.getContext().getExtension('EXT_disjoint_timer_query_webgl2');
   this.pendingGpuQuery=null;
   this.applyQuality(quality);this.resize();
@@ -57,7 +58,7 @@ export class Renderer3D{
  createProfiler(){
   const panel=document.createElement('div');panel.id='fantasy-performance-overlay';panel.hidden=true;
   panel.style.cssText='position:fixed;z-index:140;top:8px;left:8px;max-width:min(340px,90vw);padding:9px 11px;border:1px solid rgba(224,198,133,.62);border-radius:6px;background:rgba(4,15,11,.92);color:#eee2c2;font:700 10px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre;pointer-events:none;box-shadow:0 8px 28px #0008;backdrop-filter:blur(8px);';
-  panel.textContent='FANTASY VEIL · PERFORMANCE\nWaiting for frame samples…';this.root.appendChild(panel);this.profilerPanel=panel;
+  panel.textContent='FANTASY VEIL · PERFORMANCE\nWaiting for frame samples…';this.root.appendChild(panel);this.profilerPanel=panel;panel.hidden=true;this.profileVisible=false;
  }
  setProfilerVisible(value){this.profilerPanel.hidden=!value;this.profileVisible=!!value;this.onProfilerToggle?.(!!value)}
  setTextureStatsSource(source){this.textureStatsSource=source}

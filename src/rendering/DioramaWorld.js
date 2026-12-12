@@ -25,12 +25,12 @@ export class DioramaWorld{
   base.receiveShadow=true;
   const bands=this.map.terrain.cliffLayers||['#425744','#594936','#34483c'];
   bands.forEach((color,i)=>{const bh=h/(bands.length+1),y=-h+bh*(i+.55);const mat=new THREE.MeshStandardMaterial({color,roughness:.95});for(const [x,z,sx,sz] of [[0,-d/2,w+.38,.28],[0,d/2,w+.38,.28],[-w/2,0,.28,d+.38],[w/2,0,.28,d+.38]]){let b=mesh(new THREE.BoxGeometry(sx,bh*.98,sz),mat,this.root,[x,y,z]);b.castShadow=true}});
-  for(let i=0;i<40;i++){const x=this.rng.range(-w/2,w/2),z=this.rng.pick([-d/2-.06,d/2+.06]),r=this.rng.range(.2,.65),rock=mesh(new THREE.DodecahedronGeometry(r,0),this.materials.stone,this.scene,[x,-h+this.rng.range(-.1,.8),z]);rock.rotation.set(this.rng.range(-.5,.5),this.rng.range(0,6),this.rng.range(-.5,.5))}
-  const rim=mesh(new THREE.BoxGeometry(w+.6,.16,d+.6),this.materials.grass,this.scene,[0,.02,0]);rim.receiveShadow=true;
+  for(let i=0;i<40;i++){const x=this.rng.range(-w/2,w/2),z=this.rng.pick([-d/2-.06,d/2+.06]),r=this.rng.range(.2,.65),rock=mesh(new THREE.DodecahedronGeometry(r,0),this.materials.stone,this.root,[x,-h+this.rng.range(-.1,.8),z]);rock.rotation.set(this.rng.range(-.5,.5),this.rng.range(0,6),this.rng.range(-.5,.5))}
+  const rim=mesh(new THREE.BoxGeometry(w+.6,.16,d+.6),this.materials.grass,this.root,[0,.02,0]);rim.receiveShadow=true;
   this.buildUnderRoots();
  }
  buildUnderRoots(){
-  for(let i=0;i<22;i++){const x=this.rng.range(-this.map.size.width*.48,this.map.size.width*.48),z=this.rng.pick([-this.map.size.depth/2-.18,this.map.size.depth/2+.18]),len=this.rng.range(.8,2.7);const root=mesh(new THREE.CylinderGeometry(.025,.12,len,7),this.materials.bark,this.scene,[x,-1.5,z]);root.rotation.z=this.rng.range(-.9,.9);root.rotation.x=this.rng.range(-.5,.5)}
+  for(let i=0;i<22;i++){const x=this.rng.range(-this.map.size.width*.48,this.map.size.width*.48),z=this.rng.pick([-this.map.size.depth/2-.18,this.map.size.depth/2+.18]),len=this.rng.range(.8,2.7);const root=mesh(new THREE.CylinderGeometry(.025,.12,len,7),this.materials.bark,this.root,[x,-1.5,z]);root.rotation.z=this.rng.range(-.9,.9);root.rotation.x=this.rng.range(-.5,.5)}
  }
  buildTerrain(){
   const w=this.map.size.width,d=this.map.size.depth,seg=this.q.terrainSegments;
@@ -38,7 +38,7 @@ export class DioramaWorld{
   const pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,this.heightAt(x,z))}
   geo.computeVertexNormals();const top=new THREE.Mesh(geo,this.materials.grass);top.receiveShadow=true;top.castShadow=true;this.root.add(top);
 
-  const soil=mesh(new THREE.BoxGeometry(w+.06,.18,d+.06),this.materials.dirt,this.scene,[0,-.16,0]);soil.scale.y=.3;soil.visible=false;
+  const soil=mesh(new THREE.BoxGeometry(w+.06,.18,d+.06),this.materials.dirt,this.root,[0,-.16,0]);soil.scale.y=.3;soil.visible=false;
  }
  pathPoint(x,z){return V(x,this.heightAt(x,z)+.08,z)}
  buildPaths(){
@@ -61,7 +61,7 @@ export class DioramaWorld{
   const mat=this.materials.water.clone();mat.transparent=true;mat.opacity=.86;mat.side=THREE.DoubleSide;
   const configs=[{x:this.map.size.width/2-.12,z:0,w:.6,d:this.map.size.depth*.98},{x:0,z:this.map.size.depth/2-.08,w:this.map.size.width*.9,d:.45}];
   configs.forEach(c=>{const g=new THREE.PlaneGeometry(c.w,c.d,28,28);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.position.set(c.x,-.06,c.z);m.receiveShadow=true;this.root.add(m);this.water.push(m)});
-  const foam=new THREE.MeshStandardMaterial({color:0xc1e4ca,transparent:true,opacity:.22,roughness:.2});for(let i=0;i<35;i++){const x=this.rng.range(-13,13),z=this.rng.range(-8,8);if(Math.abs(x)>13||Math.abs(z)>8)continue;const f=mesh(new THREE.TorusGeometry(this.rng.range(.08,.22),.015,4,10),foam,this.scene,[x,.03,z]);f.rotation.x=Math.PI/2;this.animated.push({object:f,kind:'foam',phase:this.rng.range(0,6)})}
+  const foam=new THREE.MeshStandardMaterial({color:0xc1e4ca,transparent:true,opacity:.22,roughness:.2});for(let i=0;i<35;i++){const x=this.rng.range(-13,13),z=this.rng.range(-8,8);if(Math.abs(x)>13||Math.abs(z)>8)continue;const f=mesh(new THREE.TorusGeometry(this.rng.range(.08,.22),.015,4,10),foam,this.root,[x,.03,z]);f.rotation.x=Math.PI/2;this.animated.push({object:f,kind:'foam',phase:this.rng.range(0,6)})}
  }
  buildSlots(){
   this.map.buildSlots.forEach((data,index)=>{const [x,y,z]=data.position,h=this.heightAt(x,z),group=new THREE.Group();group.position.set(x,h+.06,z);this.groups.slots.add(group);

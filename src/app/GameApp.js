@@ -33,7 +33,7 @@ export class GameApp{
    if('serviceWorker' in navigator)navigator.serviceWorker.register('./service-worker.js').catch(error=>console.warn('Offline cache unavailable:',error));
    const root=$('game-root');this.renderer=new Renderer3D(root,$('game-canvas'),'Ultra');this.renderer.setPresets(this.registry.data.config.quality);$('game-canvas').addEventListener('pointerup',event=>this.selectAt(event));
    this.progress(.38,'PAINTING THE WORLD','Generating high-resolution PBR surfaces…');
-   this.textures=new TextureFactory(this.renderer.renderer);
+   this.textures=new TextureFactory(this.renderer.renderer);this.renderer.setTextureStatsSource(this.textures);if(new URLSearchParams(location.search).has('profile'))this.renderer.setProfilerVisible(true);
    this.progress(.46,'REMEMBERING YOUR JOURNEY','Loading Expedition progress…');
    this.progression=new ProgressionSystem(this.saveManager,this.events);this.profile=await this.progression.load();
    this.audio=new AudioSystem(this.registry.data.config.audio);Object.entries(this.profile.settings||{}).forEach(([k,v])=>{if(['master','music','effects','ambient'].includes(k))this.audio.setVolume(k,v)});
@@ -66,8 +66,8 @@ export class GameApp{
   this.renderer.scene.background.set(this.map.lighting.sky);this.renderer.scene.fog.color.set(this.map.lighting.fog);
   this.renderer.ambient.color.set(this.map.lighting.ambient);this.renderer.ambient.intensity=this.map.lighting.ambientIntensity;
   this.renderer.sun.color.set(this.map.lighting.sun);this.renderer.sun.intensity=this.map.lighting.sunIntensity;
-  this.renderer.target.set(...this.map.camera.target);this.renderer.camera.zoom=this.map.camera.zoom||1;this.renderer.updateCamera();this.renderer.camera.updateProjectionMatrix();
-  this.wardFactory=new WardFactory(this.textures,this.renderer.scene);this.enemyFactory=new EnemyFactory(this.renderer.scene,this.textures);
+  this.renderer.target.set(...this.map.camera.target);this.renderer.setMapBounds(this.map.size.width,this.map.size.depth,this.map.camera);this.renderer.cameraController.setZoom(this.map.camera.zoom||1);this.renderer.updateCamera();
+  this.wardFactory=new WardFactory(this.textures,this.renderer.scene);this.enemyFactory=new EnemyFactory(this.renderer.scene,this.textures,this.renderer.camera);
   this.session=new BattleSession({world:this.world,renderer:this.renderer,registry:this.registry,wardFactory:this.wardFactory,enemyFactory:this.enemyFactory,events:this.events,config:this.registry.data.config,progression:this.progression});
   this.session.essenceChanged();
  }
@@ -96,7 +96,7 @@ export class GameApp{
   this.session.paused=false;this.session.gameOver=false;
   if(restore)this.session.restore(restore);else this.session.essenceChanged();
   if(this.state.current!=='Playing')this.state.set('Playing',true);
-  this.introProgress=0;this.renderer.camera.zoom=.84;this.renderer.camera.updateProjectionMatrix();
+  this.introProgress=0;this.renderer.cameraController.setZoom(.84);
   this.ui.enterGame();this.ui.refreshHUD();this.story?.startChapter(this.map.chapter);
   await Promise.allSettled([audioPromise,fullPromise,lockPromise]);
  }
@@ -147,9 +147,9 @@ export class GameApp{
  debugSkipWave(){if(this.session){this.session.waves.queue=[];for(const e of [...this.session.enemies])this.session.killEnemy(e);this.session.waves.active=0;this.session.waves.checkClear(({wave,reward})=>this.session.clearWave(reward,wave));this.ui.toast('DEBUG · WAVE SKIPPED')}}
  update(dt){
   if(this.session){this.world.update(dt,performance.now());this.session.update(dt,performance.now());}
-  if(this.introProgress<1&&this.state.current==='Playing'){this.introProgress=Math.min(1,this.introProgress+dt/2.4);this.renderer.camera.zoom=.84+.16*this.introProgress;this.renderer.camera.updateProjectionMatrix()}
+  if(this.introProgress<1&&this.state.current==='Playing'){this.introProgress=Math.min(1,this.introProgress+dt/2.4);this.renderer.cameraController.setZoom(.84+.16*this.introProgress)}
   if(this.session&&performance.now()-this.lastHud>300){this.ui.refreshHUD();this.lastHud=performance.now()}
  }
- draw(alpha,delta){this.renderer.render(delta,performance.now());this.ui?.updateDebug()}
+ draw(alpha,delta){this.renderer.render(delta,performance.now(),this.session);this.ui?.updateDebug()}
  dispose(){this.loop?.stop();this.session?.dispose();this.world?.dispose();this.renderer?.dispose();this.textures?.dispose()}
 }

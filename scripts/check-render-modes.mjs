@@ -58,6 +58,11 @@ assert(battle.includes("if(this.renderMode!=='fixed2d')e.model.position.copy(e.p
 assert(battle.includes("if(this.renderMode!=='fixed2d')this.enemyFactory.updateHealthBars()"), 'Inactive 3D backend work must be skipped in fixed mode');
 assert(battle.includes("if(this.renderMode==='fixed2d')"), 'Fixed mode needs logical effects and damage numbers');
 
+const registry = read('src/content/ContentRegistry.js');
+assert(registry.includes("mapIndex:'maps/index.json'") && registry.includes('this.data.maps=maps'), 'Content registry must load maps from a dynamic JSON manifest');
+assert(registry.includes("fetchJSON('maps/'+file)") && registry.includes('map(id){return this.data.maps?.find'), 'Map loader lookup must resolve any manifest-listed map');
+const mapValidation = read('scripts/validate-content.mjs');
+assert(mapValidation.includes("json('content/maps/index.json')") && mapValidation.includes("json('content/maps/'+file)"), 'CI content validation must inspect all map manifest entries');
 const app = read('src/app/GameApp.js');
 assert(app.includes('setCameraMode(mode)'), 'Game app must expose live camera-mode switching');
 assert(app.includes("localStorage.setItem('fantasy-veil-camera-mode',mode)"), 'Camera mode must persist in localStorage');

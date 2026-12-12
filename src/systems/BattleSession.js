@@ -1,0 +1,131 @@
+import * as THREE from 'three';
+import {WaveSystem} from './WaveSystem.js';
+import {StatusSystem} from './StatusSystem.js';
+import {AbilitySystem} from './AbilitySystem.js';
+import {SeededRandom} from '../core/SeededRandom.js';
+
+export class BattleSession{
+ constructor({world,renderer,registry,wardFactory,enemyFactory,events,config,progression}){
+  this.world=world;this.map=world.map;this.renderer=renderer;this.registry=registry;this.wardFactory=wardFactory;this.enemyFactory=enemyFactory;this.events=events;this.config=config;this.progression=progression;
+  this.rng=new SeededRandom(this.map.chapter*1801+77);this.waves=new WaveSystem(this.map,registry.data.enemies,config.economy,config.difficulty,events);this.status=new StatusSystem(registry.data.statuses,events);this.abilities=new AbilitySystem(registry.data.abilities,this.status,events);
+  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.essence=config.economy.startingEssence;this.heart=config.difficulty.heartrootHealth;this.maxHeart=this.heart;this.speed=1;this.paused=false;this.gameOver=false;this.targetMode='first';this.autoStart=false;this.selectedTower=null;this.abilityCast={};this.elapsed=0;this.lastClear=0;this.kills=0;this.combo=0;this.comboTime=0;this.damageNumbers=[];
+ }
+ get wave(){return this.waves.wave}
+ startWave(early=false){
+  if(this.gameOver||this.paused)return false;
+  if(this.waves.running)return false;
+  if(early)this.essence+=this.config.economy.earlyCallBonus;
+  const ok=this.waves.start(early);if(ok){this.events.emit('expeditionBanner',{text:'WAVE '+this.wave+' · THE RIFT STIRS'});this.events.emit('wavePreview',{groups:[]})}return ok;
+ }
+ placeWard(slotIndex,towerId){
+  const slot=this.world.slots[slotIndex],def=this.registry.tower(towerId);if(!slot||!def||slot.userData.occupied||this.essence<def.cost||this.gameOver)return false;
+  this.essence-=def.cost;slot.userData.occupied=true;slot.visible=false;
+  const pos=slot.position.clone();pos.y+=.08;const model=this.wardFactory.create(def,pos,slotIndex);
+  const bonus=slot.userData.bonus;
+  const behaviours=Object.fromEntries(def.behaviors.map(k=>[k,true]));
+  const tower={id:'ward-'+(++this._towerId|| (this._towerId=1)),def,model,slot,slotIndex,level:1,branch:null,range:def.range*(bonus==='high-ground'?1+(slot.userData.data.bonusValue||0):1),damage:def.damage*(bonus==='sacred-stone'?1+(slot.userData.data.bonusValue||0):1),fireRate:def.fireRate,cooldown:.25,behaviours,bonus,cost:def.cost,selected:false,targetMode:this.targetMode};
+  this.towers.push(tower);this.events.emit('onTowerBuilt',{tower,slot:slot.userData.data,towerId});this.essenceChanged();this.selectTower(tower);return true;
+ }
+ selectTower(tower){if(this.selectedTower)this.selectedTower.selected=false;this.selectedTower=tower||null;if(tower)tower.selected=true;this.events.emit('onTowerSelected',{tower});}
+ upgradeTower(tower,branch=null){
+  if(!tower||tower.level>=3)return false;
+  const step=tower.def.upgrades[tower.level-1];
+  if(tower.level===2){
+   if(!branch)return {chooseBranch:true,branches:step.branches};
+   if(this.essence<step.cost)return false;
+   tower.branch=branch;tower.damage*=step.branches[branch].damage||1;tower.special=step.branches[branch].effect;tower.level=3;
+  }else{
+   if(this.essence<step.cost)return false;
+   tower.level=2;tower.damage*=step.damage||1;tower.range*=step.range||1;tower.fireRate=tower.fireRate?Math.max(.28,tower.fireRate*.88):0;
+  }
+  this.essence-=step.cost;this.wardFactory.setTier(tower.model,tower.level,tower.branch);this.events.emit('onTowerUpgraded',{tower,level:tower.level,branch:tower.branch});this.essenceChanged();return true;
+ }
+ sellTower(tower){
+  if(!tower)return false;const refund=Math.floor(tower.cost*this.config.economy.sellRefund);this.essence+=refund;this.towers=this.towers.filter(t=>t!==tower);tower.slot.userData.occupied=false;tower.slot.visible=true;this.wardFactory.remove(tower.model);this.selectTower(null);this.events.emit('onTowerSold',{tower,refund});this.essenceChanged();return true;
+ }
+ cycleTarget(){const modes=['first','last','strongest','weakest','closest'];this.targetMode=modes[(modes.indexOf(this.targetMode)+1)%modes.length];if(this.selectedTower)this.selectedTower.targetMode=this.targetMode;this.events.emit('onTargetMode',{mode:this.targetMode});return this.targetMode}
+ castAbility(id){const ok=this.abilities.cast(id,this);if(ok)this.events.emit('onAbilityCooldown',{id,remaining:this.abilities.cooldowns[id]});return ok}
+ damage(enemy,amount,type='nature',source='ward'){
+  if(!enemy||enemy.dead)return 0;const resistance=enemy.def.resistances?.[type]||0;const armor=Math.max(0,enemy.def.armor||0);const dealt=Math.max(1,amount*(1-resistance)-armor*.18)*this.status.damageMultiplier(enemy);enemy.hp-=dealt;enemy.lastSource=source;this.addDamageNumber(enemy.position,dealt);
+  if(enemy.hp<=0)this.killEnemy(enemy);return dealt;
+ }
+ killEnemy(enemy){
+  if(enemy.dead)return;enemy.dead=true;this.essence+=enemy.def.reward||this.config.economy.killReward;this.kills++;this.combo++;this.comboTime=2.1;this.effect(enemy.position,enemy.def.id==='boss'?0xe7c785:0xa5e4bf,enemy.def.id==='boss'?2.5:1);
+  this.events.emit('onEnemyKilled',{enemyId:enemy.def.id,enemy,combo:this.combo});this.progression?.encounter(enemy.def.id);
+  if(enemy.def.splitInto){for(let i=0;i<3;i++)this.spawnEnemy(this.registry.enemy(enemy.def.splitInto),this.wave,enemy.path.id)}
+  this.enemyFactory.dispose(enemy.model);this.enemies=this.enemies.filter(e=>e!==enemy);this.waves.onEnemyRemoved();this.essenceChanged();
+ }
+ spawnEnemy(def,wave,pathId=null){
+  const candidates=this.world.pathCurves.filter(p=>p.lane===(def.lane==='air'?'air':'ground'));const path=candidates.find(p=>p.id===pathId)||this.rng.pick(candidates.length?candidates:this.world.pathCurves);
+  const difficulty=1+(wave-1)*this.config.difficulty.enemyHealthPerWave;
+  const model=this.enemyFactory.create(def,def.id==='boss'?1.12:1);const start=path.curve.getPointAt(0);model.position.copy(start);model.position.y+=def.lane==='air'?2.0:.25;this.world.scene.add(model);
+  const enemy={id:Math.random().toString(36).slice(2),def,model,path,progress:0,hp:def.health*difficulty,maxHp:def.health*difficulty,speed:(def.speed||1)*this.config.difficulty.enemySpeedPerWave*0+2.0*(def.speed||1)*(1+(wave-1)*this.config.difficulty.enemySpeedPerWave),air:def.lane==='air',statuses:new Map(),dead:false,reached:false,position:model.position,supportTimer:4,phase:1};
+  this.enemies.push(enemy);this.events.emit('onEnemySpawned',{enemyId:def.id,enemy,wave});return enemy;
+ }
+ chooseTarget(tower){
+  const canAir=tower.behaviours.antiAir||tower.def.damageType==='arcane';
+  const list=this.enemies.filter(e=>!e.dead&&!e.reached&&(!e.air||canAir)&&(!e.def.behaviors.includes('stealth')||this.isRevealed(e)));
+  if(!list.length)return null;const mode=tower.targetMode||this.targetMode;const sort={
+   first:(a,b)=>b.progress-a.progress,last:(a,b)=>a.progress-b.progress,strongest:(a,b)=>b.hp-a.hp,weakest:(a,b)=>a.hp-b.hp,closest:(a,b)=>a.position.distanceTo(tower.model.position)-b.position.distanceTo(tower.model.position)
+  };
+  list.sort(sort[mode]||sort.first);return list[0];
+ }
+ isRevealed(enemy){return this.towers.some(t=>t.def.id==='sunwell'&&t.model.position.distanceTo(enemy.position)<t.range+2)}
+ fire(tower,target){
+  const start=tower.model.position.clone();start.y+=1.7;const color=tower.def.id==='sunwell'?0xffdc8b:tower.def.id==='aether'?0xb7a6ff:0x9fe1ae;
+  const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:1});const geometry=new THREE.IcosahedronGeometry(.12,1);const orb=new THREE.Mesh(geometry,material);orb.position.copy(start);this.world.scene.add(orb);
+  const projectile={mesh:orb,target,tower,speed:10,damage:tower.damage,life:2,color};this.projectiles.push(projectile);this.events.emit('onProjectileFired',{tower,target,projectile});
+ }
+ hit(projectile){
+  const t=projectile.tower,enemy=projectile.target;if(!enemy||enemy.dead)return;
+  this.damage(enemy,projectile.damage,t.def.damageType,t.def.id);
+  if(t.def.status)this.status.apply(enemy,t.def.status);
+  if(t.special==='burn')this.status.apply(enemy,'burn');
+  if(t.special==='root-snare')this.status.apply(enemy,'slow');
+  if(t.def.splash||t.special==='sunburst'){
+   const radius=t.def.splash||2.3;for(const other of [...this.enemies])if(other!==enemy&&!other.dead&&other.position.distanceTo(enemy.position)<radius)this.damage(other,projectile.damage*.62,t.def.damageType,t.def.id+'-splash');
+   this.effect(enemy.position,projectile.color,1.4);
+  }
+  this.effect(enemy.position,projectile.color,.8);
+  if(t.special==='chain'){const next=this.enemies.find(e=>e!==enemy&&!e.dead&&e.position.distanceTo(enemy.position)<3);if(next)this.damage(next,projectile.damage*.55,t.def.damageType,'aether-chain')}
+ }
+ effect(position,color=0xa4e0b1,scale=1){
+  const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.75,side:THREE.DoubleSide,depthWrite:false});const mesh=new THREE.Mesh(new THREE.TorusGeometry(.35,.035,6,24),material);mesh.position.copy(position);mesh.position.y+=.15;mesh.rotation.x=Math.PI/2;this.world.scene.add(mesh);this.effects.push({mesh,life:.55,max:.55,scale});
+ }
+ addDamageNumber(position,amount){
+  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=48;const c=canvas.getContext('2d');c.font='bold 30px system-ui';c.textAlign='center';c.strokeStyle='#132018';c.lineWidth=5;c.strokeText(Math.round(amount),64,34);c.fillStyle='#fff1c5';c.fillText(Math.round(amount),64,34);const texture=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));sprite.position.copy(position);sprite.position.y+=1.5;sprite.scale.set(1,.4,1);this.world.scene.add(sprite);this.damageNumbers.push({sprite,texture,life:.7,max:.7});
+ }
+ update(dt,time){
+  if(this.paused||this.gameOver)return;this.elapsed+=dt;this.abilities.update(dt);this.waves.update(dt,(def,wave)=>this.spawnEnemy(def,wave));
+  for(const e of [...this.enemies]){
+   this.status.update(e,dt,(target,damage)=>this.damage(target,damage,'nature','status'));
+   if(e.dead)continue;
+   if(e.def.behaviors.includes('heals')){e.supportTimer-=dt;if(e.supportTimer<=0){e.supportTimer=4;for(const other of this.enemies)if(other!==e&&other.position.distanceTo(e.position)<3&&!other.dead)other.hp=Math.min(other.maxHp,other.hp+16)}}
+   if(e.def.behaviors.includes('shields')){e.supportTimer-=dt;if(e.supportTimer<=0){e.supportTimer=5;for(const other of this.enemies)if(other!==e&&other.position.distanceTo(e.position)<2.5)this.status.apply(other,'shield')}}
+   const slow=this.status.multiplier(e),stunned=this.status.prevented(e);if(!stunned)e.progress=Math.min(1,e.progress+(e.speed*slow*dt)/Math.max(1,e.path.curve.getLength()));
+   const point=e.path.curve.getPointAt(e.progress);e.model.position.copy(point);e.model.position.y+=e.air?1.9:.08; e.position=e.model.position;
+   if(e.def.behaviors.includes('bossPhases')&&e.hp<e.maxHp*.5&&e.phase===1){e.phase=2;e.speed*=1.28;this.events.emit('onBossPhase',{phase:2,enemy:e});this.effect(e.position,0xe7c785,3)}
+   this.enemyFactory.setHealth(e.model,e.hp/e.maxHp);this.enemyFactory.update(e.model,dt,time,true);
+   if(e.progress>=.999){e.reached=true;e.dead=true;this.heart=Math.max(0,this.heart-(e.def.id==='boss'?6:e.def.id==='miniBoss'?3:1));this.enemyFactory.dispose(e.model);this.enemies=this.enemies.filter(x=>x!==e);this.waves.onEnemyRemoved();this.effect(point,0xdd8b78,1.5);this.events.emit('onHeartrootDamaged',{amount:e.def.id==='boss'?6:e.def.id==='miniBoss'?3:1,heart:this.heart});if(this.heart<=0)this.finish(false)}
+  }
+  for(const t of this.towers){
+   if(t.behaviours.support||t.def.role==='support-buff'){for(const other of this.towers)if(other!==t&&other.model.position.distanceTo(t.model.position)<t.range)other.auraBoost=1.18;continue}
+   t.cooldown-=dt*(this.abilities.fireRateMultiplier()||1)*(t.auraBoost||1);t.auraBoost=1;
+   if(t.cooldown<=0){const target=this.chooseTarget(t);if(target){this.fire(t,target);t.cooldown=t.fireRate||1}}
+   this.wardFactory.update(t.model,dt,time);
+  }
+  for(const p of [...this.projectiles]){if(p.target.dead||p.life<=0){this.world.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();this.projectiles=this.projectiles.filter(x=>x!==p);continue}const goal=p.target.position.clone();goal.y+=.6;const delta=goal.sub(p.mesh.position),distance=delta.length(),step=p.speed*dt;if(distance<step+.12){this.hit(p);p.life=0}else{p.mesh.position.addScaledVector(delta.normalize(),step);p.life-=dt}}
+  for(const e of [...this.effects]){e.life-=dt;e.mesh.scale.setScalar(1+(1-e.life/e.max)*e.scale*2);e.mesh.material.opacity=Math.max(0,e.life/e.max)*.75;if(e.life<=0){this.world.scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose();this.effects=this.effects.filter(x=>x!==e)}}
+  for(const n of [...this.damageNumbers]){n.life-=dt;n.sprite.position.y+=dt*.7;n.sprite.material.opacity=Math.max(0,n.life/n.max);if(n.life<=0){this.world.scene.remove(n.sprite);n.texture.dispose();n.sprite.material.dispose();this.damageNumbers=this.damageNumbers.filter(x=>x!==n)}}
+  this.waves.checkClear(({wave,reward})=>this.clearWave(reward,wave));
+  this.comboTime-=dt;if(this.comboTime<=0)this.combo=0;
+  if(this.autoStart&&!this.waves.running&&this.waves.wave>0)this.startWave(false);
+ }
+ clearWave(reward,wave){const interest=Math.min(this.config.economy.interestCap,Math.floor(this.essence*this.config.economy.interestRate));this.essence+=reward+interest;this.events.emit('onWaveClear',{wave,reward,interest,essence:this.essence});this.essenceChanged();if(wave>=20)this.finish(true)}
+ finish(victory){if(this.gameOver)return;this.gameOver=true;this.paused=false;const stars=victory?this.progression?.complete(this.map.chapter,this.wave,this.heart)||3:Math.max(0,Math.ceil(this.heart/this.maxHeart*3));this.events.emit('onExpeditionEnd',{victory,stars,wave:this.wave,kills:this.kills,heart:this.heart,essence:this.essence})}
+ essenceChanged(){this.events.emit('onEssenceChanged',{essence:this.essence,heart:this.heart,wave:this.wave})}
+ snapshot(){return{mapId:this.map.id,wave:this.wave,heart:this.heart,essence:this.essence,kills:this.kills,towers:this.towers.map(t=>({towerId:t.def.id,slotIndex:t.slotIndex,level:t.level,branch:t.branch,damage:t.damage,range:t.range,fireRate:t.fireRate}))}}
+ restore(data){if(!data)return;this.heart=data.heart||this.heart;this.essence=data.essence||this.essence;this.kills=data.kills||0;for(const t of data.towers||[]){const ok=this.placeWard(t.slotIndex,t.towerId);if(ok){const ward=this.towers[this.towers.length-1];while(ward.level<t.level)this.upgradeTower(ward,t.level===3?(t.branch||'A'):null)}}}
+ setAutoStart(value){this.autoStart=value;this.events.emit('onAutoStart',{value})}
+ dispose(){for(const e of this.enemies)this.enemyFactory.dispose(e.model);for(const t of this.towers)this.wardFactory.remove(t.model);for(const p of this.projectiles){this.world.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose()}for(const e of this.effects){this.world.scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose()}}
+}

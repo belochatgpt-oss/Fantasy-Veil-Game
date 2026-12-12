@@ -146,7 +146,8 @@ export class Renderer3D{
   this.profilerPanel.textContent=
    'FANTASY VEIL · '+this.qualityName+' · DRS '+Math.round(this.renderScale*100)+'%'+
    '\nFPS '+this.fps.toFixed(1)+' · FRAME '+this.frameMs.toFixed(2)+' ms'+
-   '\nCPU render '+this.cpuMs.toFixed(2)+' ms · GPU '+gpu+
+   '\nCPU sim '+this.simulationCpuMs.toFixed(2)+' ms · render '+this.cpuMs.toFixed(2)+' ms'+
+   '\nGPU '+gpu+
    '\nCALLS '+this.lastStats.calls+' · TRI '+this.lastStats.triangles.toLocaleString()+
    '\nGEO '+this.lastStats.geometries+' · TEX '+this.lastStats.textures+
    '\nTEX MEM '+(textureMB==null?'n/a':textureMB.toFixed(1)+' MB')+' · JS '+mb+

@@ -10,7 +10,7 @@ export class EnemyFactory{
  constructor(scene,textureFactory,camera,options={}){
   this.scene=scene;this.tx=textureFactory;this.camera=camera;
   this.capacity=options.capacity||256;this.pools=new Map();this.active=[];
-  this.typeConfigs=new Map();this.batchMeshes=[];this.coreBatches=new Map();
+  this.typeConfigs=new Map();this.typeConfigList=[];this.batchMeshes=[];this.coreBatches=new Map();
   this.dummy=new THREE.Object3D();this.healthRight=new THREE.Vector3();this.healthColor=new THREE.Color();
   this.healthColorAtIndex=new Int8Array(this.capacity);this.healthColorAtIndex.fill(-1);
 
@@ -82,7 +82,7 @@ export class EnemyFactory{
    runner:id==='runner',
    count:0
   };
-  this.typeConfigs.set(id,config);this.coreBatches.set(id,core);return config;
+  this.typeConfigs.set(id,config);this.typeConfigList.push(config);this.coreBatches.set(id,core);return config;
  }
 
  buildHandle(def){
@@ -123,7 +123,7 @@ export class EnemyFactory{
  updateHealthBars(){
   const dummy=this.dummy,camera=this.camera;
   let eyeCount=0,armorCount=0,wingCount=0,haloCount=0,shardCount=0,finCount=0,barCount=0,colorDirty=false;
-  for(const config of this.typeConfigs.values())config.count=0;
+  for(let typeIndex=0;typeIndex<this.typeConfigList.length;typeIndex++)this.typeConfigList[typeIndex].count=0;
   this.healthRight.set(1,0,0).applyQuaternion(camera.quaternion);
 
   for(let i=0;i<this.active.length&&i<this.capacity;i++){
@@ -194,19 +194,18 @@ export class EnemyFactory{
    barCount++;
   }
 
-  for(const config of this.typeConfigs.values()){
-   config.core.count=config.count;
+  for(let typeIndex=0;typeIndex<this.typeConfigList.length;typeIndex++){
+   const config=this.typeConfigList[typeIndex];config.core.count=config.count;
    if(config.count)config.core.instanceMatrix.needsUpdate=true;
   }
-  const batches=[
-   [this.eyeBatch,eyeCount],[this.armorBatch,armorCount],[this.wingBatch,wingCount],
-   [this.haloBatch,haloCount],[this.shardBatch,shardCount],[this.finBatch,finCount],
-   [this.healthBack,barCount],[this.healthFill,barCount]
-  ];
-  for(const [batch,count] of batches){
-   batch.count=count;
-   if(count)batch.instanceMatrix.needsUpdate=true;
-  }
+  this.eyeBatch.count=eyeCount;if(eyeCount)this.eyeBatch.instanceMatrix.needsUpdate=true;
+  this.armorBatch.count=armorCount;if(armorCount)this.armorBatch.instanceMatrix.needsUpdate=true;
+  this.wingBatch.count=wingCount;if(wingCount)this.wingBatch.instanceMatrix.needsUpdate=true;
+  this.haloBatch.count=haloCount;if(haloCount)this.haloBatch.instanceMatrix.needsUpdate=true;
+  this.shardBatch.count=shardCount;if(shardCount)this.shardBatch.instanceMatrix.needsUpdate=true;
+  this.finBatch.count=finCount;if(finCount)this.finBatch.instanceMatrix.needsUpdate=true;
+  this.healthBack.count=barCount;if(barCount)this.healthBack.instanceMatrix.needsUpdate=true;
+  this.healthFill.count=barCount;if(barCount)this.healthFill.instanceMatrix.needsUpdate=true;
   if(colorDirty&&this.healthFill.instanceColor)this.healthFill.instanceColor.needsUpdate=true;
  }
 
@@ -231,6 +230,6 @@ export class EnemyFactory{
   }
   for(const geometry of geometries)geometry.dispose();
   for(const material of materials)material.dispose();
-  this.batchMeshes.length=0;this.coreBatches.clear();this.typeConfigs.clear();
+  this.batchMeshes.length=0;this.coreBatches.clear();this.typeConfigs.clear();this.typeConfigList.length=0;
  }
 }

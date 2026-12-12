@@ -150,13 +150,27 @@ export class Render2DFixed extends RenderBackend{
   this.ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});
   if(!this.ctx)throw new Error('Canvas 2D rendering is unavailable on this device.');
   this.image=null;this.initGeneration=0;this.mapRect={x:0,y:0,width:1,height:1};this.viewWidth=1;this.viewHeight=1;this.dpr=1;
-  this.worldW=1;this.worldD=1;this.frameMs=16.67;this.fps=60;this.frames=0;this.frameClock=0;this.lastTime=0;
+  this.worldW=1;this.worldD=1;this.pointerStates=new Map();this.gestureSuppressed=false;this.frameMs=16.67;this.fps=60;this.frames=0;this.frameClock=0;this.lastTime=0;
   this.spriteCount=0;this.canvasOps=0;this.drawList=[];this.drawList.sort(this.sortEntities);
   this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});this.profilerVisible=false;
   this.margin=this.config.cameraModes?.twoDFrameMargin??8;this.point={x:0,y:0};
   this.profiler=document.createElement('div');this.profiler.hidden=true;
   this.profiler.style.cssText='position:fixed;z-index:145;left:10px;top:10px;padding:9px 12px;border:1px solid #d7bd7b99;border-radius:6px;background:#06180ff0;color:#efe3c5;font:700 10px/1.55 ui-monospace,monospace;white-space:pre;pointer-events:none';
   root.appendChild(this.profiler);
+  this.onPointerDown=event=>{
+   if(this.pointerStates.size>0)this.gestureSuppressed=true;
+   this.pointerStates.set(event.pointerId,{x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY});
+  };
+  this.onPointerMove=event=>{
+   const p=this.pointerStates.get(event.pointerId);if(!p)return;
+   p.x=event.clientX;p.y=event.clientY;
+   if(Math.hypot(p.x-p.startX,p.y-p.startY)>6)this.gestureSuppressed=true;
+  };
+  this.onPointerUp=event=>{this.pointerStates.delete(event.pointerId)};
+  canvas.addEventListener('pointerdown',this.onPointerDown,true);
+  canvas.addEventListener('pointermove',this.onPointerMove,true);
+  canvas.addEventListener('pointerup',this.onPointerUp,true);
+  canvas.addEventListener('pointercancel',this.onPointerUp,true);
   this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(root);this.resize();
  }
  async init(map,world,session){
@@ -184,6 +198,7 @@ export class Render2DFixed extends RenderBackend{
   out.x=this.mapRect.x+(x/this.worldW+.5)*this.mapRect.width;
   out.y=this.mapRect.y+(z/this.worldD+.5)*this.mapRect.height;return out;
  }
+ consumeTap(){if(this.pointerStates.size>0||this.gestureSuppressed){if(this.pointerStates.size===0)this.gestureSuppressed=false;return false}return true}
  screenToWorld(clientX,clientY){
   if(!this.image||!this.mapRect.width||!this.mapRect.height)return null;
   const rect=this.canvas.getBoundingClientRect(),x=clientX-rect.left,y=clientY-rect.top;
@@ -292,7 +307,7 @@ export class Render2DFixed extends RenderBackend{
  recenter(){}
  async setWorld(map,world,session){this.initGeneration++;this.image?.close?.();this.image=null;return this.init(map,world,session)}
  dispose(){
-  this.resizeObserver?.disconnect();this.image?.close?.();this.image=null;this.cache.dispose();
+  this.resizeObserver?.disconnect();this.canvas.removeEventListener('pointerdown',this.onPointerDown,true);this.canvas.removeEventListener('pointermove',this.onPointerMove,true);this.canvas.removeEventListener('pointerup',this.onPointerUp,true);this.canvas.removeEventListener('pointercancel',this.onPointerUp,true);this.pointerStates.clear();this.image?.close?.();this.image=null;this.cache.dispose();
   this.spriteAtlas.dispose();this.profiler.remove();
  }
 }

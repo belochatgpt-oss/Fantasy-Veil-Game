@@ -7,7 +7,8 @@ const required = [
  'src/rendering/Render25D.js',
  'src/rendering/Render2DFixed.js',
  'src/rendering/RenderModeManager.js',
- 'src/rendering/MapBakeCache.js'
+ 'src/rendering/MapBakeCache.js',
+ 'src/rendering/SpriteAtlas.js'
 ];
 for (const path of required) assert(existsSync(new URL('../' + path, import.meta.url)), 'Missing renderer module: ' + path);
 
@@ -44,6 +45,7 @@ for (const token of ['projectCorners(', 'intersectPlane(', 'computeTargetLimits(
 }
 assert(camera.includes('corner.x<this.bounds.minX') && camera.includes('corner.z<this.bounds.minZ'), 'Sanity sweep must test actual four ground-plane intersections');
 assert(camera.includes('Math.exp(-this.options.inertiaFriction*dt)'), 'Free camera must use inertial deceleration');
+assert(camera.includes('pitches=[this.options.minPitch,this.pitch,this.options.maxPitch]') && camera.includes('yaws=[this.baseYaw-this.options.yawLimit,this.baseYaw,this.baseYaw+this.options.yawLimit]'), 'Bounds sweep must cover legal pitch and yaw extremes');
 
 const world = read('src/rendering/DioramaWorld.js');
 assert(world.includes('this.shellWidth=map.size.width+2*(this.worldMargin+this.terrainBuffer)'), 'World shell extents must derive from map dimensions and margin');
@@ -66,7 +68,8 @@ assert(mapValidation.includes("json('content/maps/index.json')") && mapValidatio
 const app = read('src/app/GameApp.js');
 assert(app.includes('setCameraMode(mode)'), 'Game app must expose live camera-mode switching');
 assert(app.includes("localStorage.setItem('fantasy-veil-camera-mode',mode)"), 'Camera mode must persist in localStorage');
-assert(app.includes('this.renderModes.screenToWorld(event.clientX,event.clientY)'), 'Fixed-mode placement must use backend screenToWorld');
+assert(app.includes('this.renderModes?.screenToWorld(event.clientX,event.clientY)'), 'Both camera modes must use backend screenToWorld');
+assert(fixed.includes('consumeTap()') && fixed.includes('gestureSuppressed'), 'Fixed camera must suppress placement on drags and multi-touch');
 assert(app.includes('runBoundsSanitySweep()'), 'Debug startup must be able to sweep camera bounds');
 
 const ui = read('src/ui/UIController.js');

@@ -18,8 +18,8 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 export class Renderer3D{
  constructor(root,canvas,quality='Ultra'){
   this.root=root;this.canvas=canvas;this.qualityName=quality;this.qualities=null;
-  this.onQualityFallback=null;this.onProfilerToggle=null;
-  this.fps=60;this.frames=0;this.frameClock=0;this.frameMs=16.67;this.cpuMs=0;this.gpuMs=null;this.lastRenderTime=0;
+  this.onQualityFallback=null;this.onProfilerToggle=null;this.onPerformanceNotice=null;
+  this.fps=60;this.frames=0;this.frameClock=0;this.frameMs=16.67;this.cpuMs=0;this.simulationCpuMs=0;this.simulationCpuPending=0;this.gpuMs=null;this.lastRenderTime=0;
   this.renderScale=.9;this.slowFrames=0;this.fastFrames=0;this.lastProfileUpdate=0;
   this.textureStatsSource=null;this.performanceSettings={enableDynamicResolution:true,drsMinimumScale:.68,drsDownFrameMs:18.5,drsUpFrameMs:14,drsDownFrames:75,drsUpFrames:210};this.lastStats={calls:0,triangles:0,geometries:0,textures:0};
   this.gameStats={enemies:0,towers:0,projectiles:0,effects:0};
@@ -60,7 +60,7 @@ export class Renderer3D{
   panel.textContent='FANTASY VEIL · PERFORMANCE\nWaiting for frame samples…';this.root.appendChild(panel);this.profilerPanel=panel;
  }
  setProfilerVisible(value){this.profilerPanel.hidden=!value;this.profileVisible=!!value;this.onProfilerToggle?.(!!value)}
- setTextureStatsSource(source){this.textureStatsSource=source}
+ setTextureStatsSource(source){this.textureStatsSource=source}\n recordSimulationCPU(milliseconds){this.simulationCpuPending+=Math.max(0,milliseconds||0)}
  setGameStats(session){
   this.gameStats.enemies=session?.enemies.length||0;this.gameStats.towers=session?.towers.length||0;
   this.gameStats.projectiles=session?.projectiles.length||0;this.gameStats.effects=session?.effects.length||0;
@@ -101,8 +101,8 @@ export class Renderer3D{
   else if(frameMs<(p.drsUpFrameMs??14)){this.fastFrames++;this.slowFrames=0}
   else{this.slowFrames=Math.max(0,this.slowFrames-1);this.fastFrames=Math.max(0,this.fastFrames-1)}
   const minimum=p.drsMinimumScale??.68,downSamples=p.drsDownFrames??75,upSamples=p.drsUpFrames??210;
-  if(this.slowFrames>=downSamples&&this.renderScale>minimum){this.renderScale=Math.max(minimum,this.renderScale-.05);this.slowFrames=0;this.resize();this.profilerNotice='DRS ↓ '+Math.round(this.renderScale*100)+'%'}
-  else if(this.fastFrames>=upSamples&&this.renderScale<1){this.renderScale=Math.min(1,this.renderScale+.025);this.fastFrames=0;this.resize();this.profilerNotice='DRS ↑ '+Math.round(this.renderScale*100)+'%'}
+  if(this.slowFrames>=downSamples&&this.renderScale>minimum){this.renderScale=Math.max(minimum,this.renderScale-.05);this.slowFrames=0;this.resize();this.profilerNotice='DRS ↓ '+Math.round(this.renderScale*100)+'%';this.onPerformanceNotice?.(this.profilerNotice)}
+  else if(this.fastFrames>=upSamples&&this.renderScale<1){this.renderScale=Math.min(1,this.renderScale+.025);this.fastFrames=0;this.resize();this.profilerNotice='DRS ↑ '+Math.round(this.renderScale*100)+'%';this.onPerformanceNotice?.(this.profilerNotice)}
  }
  pollGpuTimer(){
   const gl=this.renderer.getContext(),ext=this.gpuExtension,q=this.pendingGpuQuery;
@@ -126,6 +126,7 @@ export class Renderer3D{
   this.sun.position.x=-14+Math.sin(wallTime*.0001)*1.1;this.sun.position.z=-12+Math.cos(wallTime*.00008)*1.1;
   this.finish.uniforms.time.value=wallTime;this.composer.render(Math.min(dt,.05));this.endGpuTimer();
   const cpu=performance.now()-frameStart;this.cpuMs=this.cpuMs?this.cpuMs*.85+cpu*.15:cpu;
+  const simulationCpu=this.simulationCpuPending;this.simulationCpuPending=0;this.simulationCpuMs=this.simulationCpuMs?this.simulationCpuMs*.82+simulationCpu*.18:simulationCpu;
   this.frameMs=this.frameMs*.88+frameMs*.12;
   this.frames++;this.frameClock+=frameMs/1000;
   if(this.frameClock>=1){this.fps=this.frames/this.frameClock;this.frames=0;this.frameClock=0}

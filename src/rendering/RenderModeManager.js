@@ -23,8 +23,7 @@ export class RenderModeManager{
  async attach(map,world,session){
   this.map=map;this.world=world;this.session=session;
   await this.free.init(map,world,session);
-  if(this.mode==='fixed2d')await this.fixed.setWorld(map,world,session);
-  else this.fixed.syncEntities(session);
+  await this.fixed.setWorld(map,world,session);
  }
  get active(){return this.backends[this.mode]}
  async switchTo(mode,animate=true){

@@ -1,4 +1,4 @@
-# TEXTURE_SPEC — Fantasy Veil 0.40
+# TEXTURE_SPEC — Fantasy Veil 0.41
 
 **Art direction:** hand-painted stylized PBR for a miniature fantasy diorama. The visual hierarchy is large readable forms first, material identity second, and fine painterly details third. The scene uses emerald greens, cool blue-grey stone, warm gilded accents, and emissive veil-magic.
 
@@ -16,6 +16,18 @@ Research references:
 - Three.js WebGLRenderer documentation: https://threejs.org/docs/pages/WebGLRenderer.html
 - Three.js UnrealBloomPass documentation: https://threejs.org/docs/pages/UnrealBloomPass
 - Artstyle, Miniature-diorama game art: https://artstyle.games/guides/miniature-diorama-game-art
+
+## External research and production decisions
+
+This specification was checked against current public rendering and mobile-art guidance:
+
+- Android Developers, **Textures**: use texture atlases to reduce material switches and draw calls; author detail for the actual screen-space size and bake selected lighting cues when real-time effects are not worth their cost. https://developer.android.com/games/optimize/textures
+- Android Developers, **Materials and Shaders**: mobile material design should control transparency and shader cost; stylized art can preserve strong shape reads without making every surface depend on expensive real-time lighting. https://developer.android.com/games/optimize/materials
+- Three.js manual, **Post Processing**: bloom, color finishing and other effects belong in an ordered composer pipeline; resize the composer with the renderer and update the camera projection after viewport changes. https://threejs.org/manual/pages/post-processing.html
+- Three.js documentation: MeshStandardMaterial and MeshPhysicalMaterial define the renderer's metallic/roughness material contract; InstancedMesh is the batching primitive for repeated environment geometry. https://threejs.org/docs/pages/MeshStandardMaterial.html and https://threejs.org/docs/pages/InstancedMesh.html
+- Stylized environment workflow reference: large silhouette and material breakup should be designed before micro-detail, and the asset should be validated under the actual in-game camera. https://thundercloudstudio.artstation.com/blog/LzXZR/stylized-3d-game-art-environment-workflow-tips-and-tricks
+
+Production interpretation for Fantasy Veil: keep the hand-painted base-colour read strong, reserve high-frequency relief for surfaces that occupy enough screen pixels, use instancing for repeated foliage, and apply bloom/SSAO selectively. The Ultra preset is intentionally demanding, but the renderer retains High and Medium fallbacks for real mobile thermal and memory limits.
 
 ## Runtime map contract
 
@@ -44,7 +56,7 @@ The generated maps are deterministic by material family and resolution. They are
 ## Specific surface treatment
 
 - Grass: three-tone gradient base, fine tapered blade strokes, clustered micro-clover and sparse flower flecks, low-amplitude normal relief, scattered lighter tips. Terrain vertex colour and slope variation supply broad tonal changes.
-- Dirt: warm tan centre, dark compacted edges, pebble flecks, short cracks and tufts where the path meets the grass. The 3D road ribbon has a raised stone lip for a shallow sunken-route read.
+- Dirt: warm tan centre, dark compacted edges, pebble flecks, short cracks and tufts where the path meets the grass. The 3D road ribbon is recessed below the local terrain surface and uses raised stone lips to create a shallow sunken-route read.
 - Stone: staggered cut-block pattern, chipped-edge highlights, dark seams, moss flecks and emissive runic accents. Roughness remains high except on wet or gilded details.
 - Bark: vertical ridges, curved grain, knot ovals and small lichen marks. The trunk is tapered; branches and roots add silhouette depth.
 - Leaves: overlapping cluster forms, vein strokes in albedo, bright rim tint and animated vertex wind on the foliage material.

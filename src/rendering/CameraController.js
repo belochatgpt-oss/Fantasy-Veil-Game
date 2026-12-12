@@ -126,6 +126,7 @@ export class CameraController {
       this.renderer.lastGestureMoved = false;
     } else if (this.pointers.size === 2) {
       this.gestureWasMulti = true;
+      this.renderer.lastGestureMoved = true;
       const points = this.twoPoints();
       const dx = points.b.x - points.a.x;
       const dy = points.b.y - points.a.y;

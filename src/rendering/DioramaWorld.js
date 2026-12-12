@@ -4,7 +4,7 @@ import {SeededRandom} from '../core/SeededRandom.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 function mesh(geo,mat,parent,pos){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m}
 export class DioramaWorld{
- constructor(scene,map,textures,quality,events){this.scene=scene;this.root=new THREE.Group();this.root.name='DioramaWorldRoot';scene.add(this.root);this.map=map;this.tx=textures;this.q=quality;this.events=events;this.rng=new SeededRandom(map.id.length*812+map.chapter*93);this.slots=[];this.slotHitObjects=[];this.animated=[];this.lights=[];this.pathCurves=[];this.water=[];this.groups={decor:new THREE.Group(),paths:new THREE.Group(),slots:new THREE.Group(),heart:new THREE.Group()};Object.values(this.groups).forEach(g=>this.root.add(g));this.materials=this.makeMaterials()}
+ constructor(scene,map,textures,quality,events){this.scene=scene;this.root=new THREE.Group();this.root.name='DioramaWorldRoot';scene.add(this.root);this.map=map;this.tx=textures;this.q=quality;this.events=events;this.worldMargin=quality.worldMargin??36;this.terrainBuffer=quality.terrainBuffer??10;this.shellWidth=map.size.width+2*(this.worldMargin+this.terrainBuffer);this.shellDepth=map.size.depth+2*(this.worldMargin+this.terrainBuffer);this.rng=new SeededRandom(map.id.length*812+map.chapter*93);this.slots=[];this.slotHitObjects=[];this.animated=[];this.lights=[];this.pathCurves=[];this.water=[];this.groups={decor:new THREE.Group(),paths:new THREE.Group(),slots:new THREE.Group(),heart:new THREE.Group()};Object.values(this.groups).forEach(g=>this.root.add(g));this.materials=this.makeMaterials()}
  makeMaterials(){return{
   grass:this.tx.material('grass',{roughness:.95}),
   dirt:this.tx.material('dirt',{roughness:.98}),
@@ -20,65 +20,80 @@ export class DioramaWorld{
   this.buildSurroundings();this.buildIsland();this.buildTerrain();this.buildPaths();this.buildWater();this.buildSlots();this.buildHeartroot();this.buildRuins();this.buildFlora();this.buildLanterns();this.buildLightShafts();return this
  }
  buildSurroundings(){
-  const w=this.map.size.width,d=this.map.size.depth;
-  const ocean=this.materials.water.clone();ocean.color.set(0x164d55);ocean.roughness=.28;ocean.metalness=.22;ocean.clearcoat=.72;ocean.transparent=false;ocean.opacity=1;ocean.side=THREE.FrontSide;
-  const geo=new THREE.PlaneGeometry(w+78,d+66,56,44);geo.rotateX(-Math.PI/2);
+  const ocean=this.materials.water.clone();ocean.color.set(0x164d55);ocean.roughness=.32;ocean.metalness=.18;ocean.clearcoat=.45;ocean.transparent=false;ocean.opacity=1;ocean.side=THREE.FrontSide;
+  const geo=new THREE.PlaneGeometry(this.shellWidth+34,this.shellDepth+34,72,64);geo.rotateX(-Math.PI/2);
   const p=geo.attributes.position;
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,.035*Math.sin(x*.19+z*.11)+.018*Math.cos(z*.31))}
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,.035*Math.sin(x*.11+z*.07)+.018*Math.cos(z*.23))}
   geo.computeVertexNormals();
-  const sea=new THREE.Mesh(geo,ocean);sea.position.y=-4.35;sea.receiveShadow=false;sea.castShadow=false;this.root.add(sea);this.openWater=sea;
-
-  // A ring of small distant islets gives the camera a designed horizon when panning.
-  const rockGeo=new THREE.DodecahedronGeometry(1.6,1),trunkGeo=new THREE.CylinderGeometry(.12,.2,1.45,7),canopyGeo=new THREE.IcosahedronGeometry(.72,1);
-  const rockMat=this.materials.stone,woodMat=this.materials.bark,leafMat=this.materials.leaves;
-  const positions=[
-   [-this.map.size.width*.5-9,-this.map.size.depth*.5-7],
-   [ this.map.size.width*.5+9,-this.map.size.depth*.5-7],
-   [-this.map.size.width*.5-9, this.map.size.depth*.5+7],
-   [ this.map.size.width*.5+9, this.map.size.depth*.5+7],
-   [0,-this.map.size.depth*.5-11],[0,this.map.size.depth*.5+11]
-  ];
-  const rocks=new THREE.InstancedMesh(rockGeo,rockMat,positions.length);
-  const trunks=new THREE.InstancedMesh(trunkGeo,woodMat,positions.length);
-  const crowns=new THREE.InstancedMesh(canopyGeo,leafMat,positions.length*3);
-  const dummy=new THREE.Object3D(),color=new THREE.Color();let crownIndex=0;
-  positions.forEach(([x,z],i)=>{
-   const size=this.rng.range(.72,1.18);
-   dummy.position.set(x,-3.4-this.rng.range(0,.5),z);dummy.rotation.set(this.rng.range(-.2,.2),this.rng.range(0,6),this.rng.range(-.2,.2));dummy.scale.set(size*1.5,.55*size,size*1.2);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);
-   color.setHSL(.28+this.rng.range(-.025,.025),.12,.27+this.rng.range(-.03,.03));rocks.setColorAt(i,color);
-   dummy.position.set(x,-2.2,z);dummy.rotation.set(0,this.rng.range(0,6),0);dummy.scale.setScalar(size);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
-   for(let j=0;j<3;j++){
-    const a=j*2.1+this.rng.range(-.3,.3),r=this.rng.range(.15,.6),leafSize=this.rng.range(.7,1.05)*size;
-    dummy.position.set(x+Math.cos(a)*r,-1.3+this.rng.range(-.08,.45),z+Math.sin(a)*r);
-    dummy.rotation.set(this.rng.range(-.15,.15),a,this.rng.range(-.15,.15));dummy.scale.set(leafSize,leafSize*.78,leafSize);dummy.updateMatrix();crowns.setMatrixAt(crownIndex,dummy.matrix);
-    color.setHSL(.30+this.rng.range(-.025,.025),.38,.31+this.rng.range(-.03,.08));crowns.setColorAt(crownIndex++,color);
+  const sea=new THREE.Mesh(geo,ocean);sea.position.y=-4.5;sea.receiveShadow=false;sea.castShadow=false;this.root.add(sea);this.openWater=sea;
+  this.buildShellForest();
+ }
+ buildShellForest(){
+  // Low-poly forest wall and mountain layers surround the playable zone.
+  // The visible ground continues farther than the mathematically legal camera bounds.
+  const count=Math.max(48,Math.floor(this.q.shellTreeCount||190));
+  const trunkGeo=new THREE.CylinderGeometry(.13,.25,2.15,7);
+  const crownGeo=new THREE.IcosahedronGeometry(.78,1);
+  const trunkBatch=new THREE.InstancedMesh(trunkGeo,this.materials.bark,count);
+  const crownBatch=new THREE.InstancedMesh(crownGeo,this.materials.leaves,count*4);
+  const mountainGeo=new THREE.DodecahedronGeometry(1,1);
+  const mountainMat=new THREE.MeshStandardMaterial({color:0x344f42,roughness:1});
+  const mountains=new THREE.InstancedMesh(mountainGeo,mountainMat,Math.max(16,this.q.shellMountainCount||34));
+  const dummy=new THREE.Object3D(),color=new THREE.Color();
+  const innerX=this.map.size.width*.5+4,innerZ=this.map.size.depth*.5+4;
+  const outerX=this.shellWidth*.5-4,outerZ=this.shellDepth*.5-4;
+  let crowns=0;
+  for(let i=0;i<count;i++){
+   const side=i%4,u=this.rng.range(-1,1),scale=this.rng.range(1.05,2.15);
+   let x=0,z=0;
+   if(side===0){x=u*outerX;z=this.rng.pick([-1,1])*this.rng.range(innerZ,outerZ)}
+   else if(side===1){z=u*outerZ;x=this.rng.pick([-1,1])*this.rng.range(innerX,outerX)}
+   else if(side===2){x=this.rng.pick([-1,1])*this.rng.range(innerX,outerX);z=u*innerZ}
+   else{z=this.rng.pick([-1,1])*this.rng.range(innerZ,outerZ);x=u*innerX}
+   const y=this.heightAt(x,z);
+   dummy.position.set(x,y+scale*.78,z);dummy.rotation.set(0,this.rng.range(0,6),0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunkBatch.setMatrixAt(i,dummy.matrix);
+   color.setHSL(.075+this.rng.range(-.02,.02),.3,.25+this.rng.range(0,.08));trunkBatch.setColorAt(i,color);
+   for(let j=0;j<4;j++){
+    const angle=j*Math.PI*.5+this.rng.range(-.35,.35),radius=this.rng.range(.2,.55)*scale;
+    dummy.position.set(x+Math.cos(angle)*radius,y+scale*(1.25+this.rng.range(0,.65)),z+Math.sin(angle)*radius);
+    dummy.rotation.set(this.rng.range(-.18,.18),angle,this.rng.range(-.18,.18));
+    const crownScale=this.rng.range(.72,1.2)*scale;dummy.scale.set(crownScale,crownScale*.9,crownScale);dummy.updateMatrix();crownBatch.setMatrixAt(crowns,dummy.matrix);
+    color.setHSL(.29+this.rng.range(-.025,.025),.36,.23+this.rng.range(0,.13));crownBatch.setColorAt(crowns,color);crowns++;
    }
-  });
-  rocks.instanceMatrix.needsUpdate=true;trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;
-  rocks.instanceColor.needsUpdate=true;crowns.instanceColor.needsUpdate=true;
-  rocks.castShadow=false;trunks.castShadow=false;crowns.castShadow=false;
-  this.groups.decor.add(rocks,trunks,crowns);
+  }
+  trunkBatch.instanceMatrix.needsUpdate=true;trunkBatch.instanceColor.needsUpdate=true;
+  crownBatch.count=crowns;crownBatch.instanceMatrix.needsUpdate=true;crownBatch.instanceColor.needsUpdate=true;
+  trunkBatch.castShadow=false;trunkBatch.receiveShadow=false;crownBatch.castShadow=false;crownBatch.receiveShadow=false;
+  this.groups.decor.add(trunkBatch,crownBatch);
+
+  const mountainCount=mountains.count;
+  for(let i=0;i<mountainCount;i++){
+   const a=i/mountainCount*Math.PI*2,r=this.rng.range(.82,1);
+   const x=Math.cos(a)*outerX*r,z=Math.sin(a)*outerZ*r;
+   const height=this.rng.range(5,11),wide=this.rng.range(4,9);
+   dummy.position.set(x,-.3+height*.36,z);dummy.rotation.set(this.rng.range(-.08,.08),a,this.rng.range(-.08,.08));
+   dummy.scale.set(wide,height,wide*.72);dummy.updateMatrix();mountains.setMatrixAt(i,dummy.matrix);
+   color.setHSL(.34,.2,.22+this.rng.range(0,.08));mountains.setColorAt(i,color);
+  }
+  mountains.instanceMatrix.needsUpdate=true;mountains.instanceColor.needsUpdate=true;mountains.castShadow=false;mountains.receiveShadow=false;this.groups.decor.add(mountains);
  }
  buildIsland(){
-  const w=this.map.size.width,d=this.map.size.depth,h=this.map.size.height;
-  const base=mesh(new THREE.BoxGeometry(w+.42,h,d+.42),new THREE.MeshStandardMaterial({color:0x3b4d3d,roughness:1}),this.root,[0,-h*.5-.05,0]);
-  base.receiveShadow=true;
-  const bands=this.map.terrain.cliffLayers||['#425744','#594936','#34483c'];
-  bands.forEach((color,i)=>{const bh=h/(bands.length+1),y=-h+bh*(i+.55);const mat=new THREE.MeshStandardMaterial({color,roughness:.95});for(const [x,z,sx,sz] of [[0,-d/2,w+.38,.28],[0,d/2,w+.38,.28],[-w/2,0,.28,d+.38],[w/2,0,.28,d+.38]]){let b=mesh(new THREE.BoxGeometry(sx,bh*.98,sz),mat,this.root,[x,y,z]);b.castShadow=true}});
-  for(let i=0;i<40;i++){const x=this.rng.range(-w/2,w/2),z=this.rng.pick([-d/2-.06,d/2+.06]),r=this.rng.range(.2,.65),rock=mesh(new THREE.DodecahedronGeometry(r,0),this.materials.stone,this.root,[x,-h+this.rng.range(-.1,.8),z]);rock.rotation.set(this.rng.range(-.5,.5),this.rng.range(0,6),this.rng.range(-.5,.5))}
-  const rim=mesh(new THREE.BoxGeometry(w+.6,.16,d+.6),this.materials.grass,this.root,[0,.02,0]);rim.receiveShadow=true;
+  // No exposed floating slab: the ground and its shallow underlay continue
+  // beyond every legal camera position. The camera never sees the underlay edge.
+  const underlay=mesh(new THREE.PlaneGeometry(this.shellWidth,this.shellDepth),this.materials.dirt,this.root,[0,-.42,0]);
+  underlay.rotation.x=-Math.PI/2;underlay.receiveShadow=false;underlay.castShadow=false;
   this.buildUnderRoots();
  }
  buildUnderRoots(){
   for(let i=0;i<22;i++){const x=this.rng.range(-this.map.size.width*.48,this.map.size.width*.48),z=this.rng.pick([-this.map.size.depth/2-.18,this.map.size.depth/2+.18]),len=this.rng.range(.8,2.7);const root=mesh(new THREE.CylinderGeometry(.025,.12,len,7),this.materials.bark,this.root,[x,-1.5,z]);root.rotation.z=this.rng.range(-.9,.9);root.rotation.x=this.rng.range(-.5,.5)}
  }
  buildTerrain(){
-  const w=this.map.size.width,d=this.map.size.depth,seg=this.q.terrainSegments;
-  const geo=new THREE.PlaneGeometry(w,d,seg,Math.max(32,Math.floor(seg*d/w)));geo.rotateX(-Math.PI/2);
-  const pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,this.heightAt(x,z))}
-  geo.computeVertexNormals();const top=new THREE.Mesh(geo,this.materials.grass);top.receiveShadow=true;top.castShadow=false;this.root.add(top);
-
-  const soil=mesh(new THREE.BoxGeometry(w+.06,.18,d+.06),this.materials.dirt,this.root,[0,-.16,0]);soil.scale.y=.3;soil.visible=false;
+  const w=this.shellWidth,d=this.shellDepth,seg=Math.max(72,this.q.terrainSegments||80);
+  const geo=new THREE.PlaneGeometry(w,d,seg,Math.max(48,Math.floor(seg*d/w)));geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position;
+  for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,this.heightAt(x,z))}
+  geo.computeVertexNormals();
+  const top=new THREE.Mesh(geo,this.materials.grass);top.receiveShadow=true;top.castShadow=false;top.frustumCulled=false;this.root.add(top);
  }
  pathPoint(x,z){return V(x,this.heightAt(x,z)+.08,z)}
  buildPaths(){

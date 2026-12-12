@@ -11,6 +11,7 @@ import {EnemyFactory} from '../rendering/EnemyFactory.js';
 import {BattleSession} from '../systems/BattleSession.js';
 import {ProgressionSystem} from '../systems/ProgressionSystem.js';
 import {AudioSystem} from '../systems/AudioSystem.js';
+import {StorySystem} from '../systems/StorySystem.js';
 import {SaveManager} from '../persistence/SaveManager.js';
 import {UIController} from '../ui/UIController.js';
 import {registerDefaultBehaviors,BehaviorRegistry} from '../core/BehaviorRegistry.js';
@@ -41,6 +42,7 @@ export class GameApp{
    this.progress(.57,'RAISING THE ISLAND','Building the Veilbound Grove…');
    await this.loadMap('veiled-grove');
    this.ui=new UIController(this,this.registry,this.events);
+   this.story=new StorySystem({chapters:{1:this.registry.data.chapter1,2:this.registry.data.chapter2},events:this.events,profile:this.profile,onDialogue:(line,meta)=>this.ui.showDialogue(line,meta)});
    this.installEvents();
    this.runSave=this.readRun();this.hasSave=!!this.runSave&&this.runSave.heart>0;$('continue-expedition').hidden=!this.hasSave;
    this.state.set('Menu',true);
@@ -94,7 +96,7 @@ export class GameApp{
   if(restore)this.session.restore(restore);else this.session.essenceChanged();
   if(this.state.current!=='Playing')this.state.set('Playing',true);
   this.introProgress=0;this.renderer.camera.zoom=.84;this.renderer.camera.updateProjectionMatrix();
-  this.ui.enterGame();this.ui.refreshHUD();
+  this.ui.enterGame();this.ui.refreshHUD();this.story?.startChapter(this.map.chapter);
   await Promise.allSettled([audioPromise,fullPromise,lockPromise]);
  }
  continueExpedition(){

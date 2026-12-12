@@ -4,7 +4,7 @@ import {SeededRandom} from '../core/SeededRandom.js';
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 function mesh(geo,mat,parent,pos){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 export class DioramaWorld{
- constructor(scene,map,textures,quality,events){this.scene=scene;this.root=new THREE.Group();this.root.name='DioramaWorldRoot';scene.add(this.root);this.map=map;this.tx=textures;this.q=quality;this.events=events;this.rng=new SeededRandom(map.id.length*812+map.chapter*93);this.slots=[];this.slotHitObjects=[];this.animated=[];this.lights=[];this.pathCurves=[];this.water=[];this.groups={decor:new THREE.Group(),paths:new THREE.Group(),slots:new THREE.Group(),heart:new THREE.Group()};Object.values(this.groups).forEach(g=>scene.add(g));this.materials=this.makeMaterials()}
+ constructor(scene,map,textures,quality,events){this.scene=scene;this.root=new THREE.Group();this.root.name='DioramaWorldRoot';scene.add(this.root);this.map=map;this.tx=textures;this.q=quality;this.events=events;this.rng=new SeededRandom(map.id.length*812+map.chapter*93);this.slots=[];this.slotHitObjects=[];this.animated=[];this.lights=[];this.pathCurves=[];this.water=[];this.groups={decor:new THREE.Group(),paths:new THREE.Group(),slots:new THREE.Group(),heart:new THREE.Group()};Object.values(this.groups).forEach(g=>this.root.add(g));this.materials=this.makeMaterials()}
  makeMaterials(){return{
   grass:this.tx.material('grass',{roughness:.95}),
   dirt:this.tx.material('dirt',{roughness:.98}),
@@ -24,7 +24,7 @@ export class DioramaWorld{
   const base=mesh(new THREE.BoxGeometry(w+.42,h,d+.42),new THREE.MeshStandardMaterial({color:0x3b4d3d,roughness:1}),this.root,[0,-h*.5-.05,0]);
   base.receiveShadow=true;
   const bands=this.map.terrain.cliffLayers||['#425744','#594936','#34483c'];
-  bands.forEach((color,i)=>{const bh=h/(bands.length+1),y=-h+bh*(i+.55);const mat=new THREE.MeshStandardMaterial({color,roughness:.95});for(const [x,z,sx,sz] of [[0,-d/2,w+.38,.28],[0,d/2,w+.38,.28],[-w/2,0,.28,d+.38],[w/2,0,.28,d+.38]]){let b=mesh(new THREE.BoxGeometry(sx,bh*.98,sz),mat,this.scene,[x,y,z]);b.castShadow=true}});
+  bands.forEach((color,i)=>{const bh=h/(bands.length+1),y=-h+bh*(i+.55);const mat=new THREE.MeshStandardMaterial({color,roughness:.95});for(const [x,z,sx,sz] of [[0,-d/2,w+.38,.28],[0,d/2,w+.38,.28],[-w/2,0,.28,d+.38],[w/2,0,.28,d+.38]]){let b=mesh(new THREE.BoxGeometry(sx,bh*.98,sz),mat,this.root,[x,y,z]);b.castShadow=true}});
   for(let i=0;i<40;i++){const x=this.rng.range(-w/2,w/2),z=this.rng.pick([-d/2-.06,d/2+.06]),r=this.rng.range(.2,.65),rock=mesh(new THREE.DodecahedronGeometry(r,0),this.materials.stone,this.scene,[x,-h+this.rng.range(-.1,.8),z]);rock.rotation.set(this.rng.range(-.5,.5),this.rng.range(0,6),this.rng.range(-.5,.5))}
   const rim=mesh(new THREE.BoxGeometry(w+.6,.16,d+.6),this.materials.grass,this.scene,[0,.02,0]);rim.receiveShadow=true;
   this.buildUnderRoots();

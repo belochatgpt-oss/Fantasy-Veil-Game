@@ -74,7 +74,7 @@ export class BattleSession{
   const candidates=def.lane==='air'?this.airPaths:this.groundPaths;let path=null;if(pathId){for(let i=0;i<candidates.length;i++)if(candidates[i].id===pathId){path=candidates[i];break}}if(!path)path=this.rng.pick(candidates.length?candidates:this.world.pathCurves);
   const difficulty=1+(wave-1)*this.config.difficulty.enemyHealthPerWave;
   const model=this.enemyFactory.create(def,def.id==='boss'?1.12:1);const start=path.curve.getPointAt(0);model.position.copy(start);model.position.y+=.08;this.world.scene.add(model);
-  const enemy={id:Math.random().toString(36).slice(2),def,model,path,progress:0,hp:def.health*difficulty,maxHp:def.health*difficulty,speed:(def.speed||1)*this.config.difficulty.enemySpeedPerWave*0+2.0*(def.speed||1)*(1+(wave-1)*this.config.difficulty.enemySpeedPerWave),air:def.lane==='air',statuses:new Map(),dead:false,reached:false,position:model.position,supportTimer:4,phase:1};
+  const enemy={id:Math.random().toString(36).slice(2),def,model,path,pathLength:path.curve.getLength(),progress:0,hp:def.health*difficulty,maxHp:def.health*difficulty,speed:(def.speed||1)*this.config.difficulty.enemySpeedPerWave*0+2.0*(def.speed||1)*(1+(wave-1)*this.config.difficulty.enemySpeedPerWave),air:def.lane==='air',statuses:new Map(),dead:false,reached:false,position:model.position,supportTimer:4,phase:1};
   this.enemies.push(enemy);this.events.emit('onEnemySpawned',{enemyId:def.id,enemy,wave});return enemy;
  }
  chooseTarget(tower){
@@ -140,31 +140,86 @@ export class BattleSession{
   this.damageNumbers.push(item);
  }
  update(dt,time){
-  if(this.paused||this.gameOver)return;this.elapsed+=dt;this.abilities.update(dt);this.waves.update(dt,(def,wave)=>this.spawnEnemy(def,wave));
-  for(const e of [...this.enemies]){
-   this.status.update(e,dt,(target,damage)=>this.damage(target,damage,'nature','status'));
+  if(this.paused||this.gameOver)return;
+  this.elapsed+=dt;this.abilities.update(dt);this.waves.update(dt,this.spawnFromWave);
+
+  // Walk backwards so removals do not skip an adjacent entity.
+  for(let i=this.enemies.length-1;i>=0;i--){
+   const e=this.enemies[i];
+   this.status.update(e,dt,this.statusDamageHandler);
    if(e.dead)continue;
-   if(e.def.behaviors.includes('summons')){e.summonTimer=(e.summonTimer??7)-dt;if(e.summonTimer<=0){e.summonTimer=8;for(let i=0;i<3;i++){this.spawnEnemy(this.registry.enemy('swarmer'),this.wave,e.path.id);this.waves.active++}this.events.emit('onBossSummoned',{enemy:e,count:3})}}
-   if(e.def.behaviors.includes('shockwave')){e.shockTimer=(e.shockTimer??6)-dt;if(e.shockTimer<=0){e.shockTimer=6;this.effect(e.position,0xe0b4ef,2.6);this.events.emit('onEnemyShockwave',{enemy:e})}}
-   if(e.def.behaviors.includes('heals')){e.supportTimer-=dt;if(e.supportTimer<=0){e.supportTimer=4;for(const other of this.enemies)if(other!==e&&other.position.distanceTo(e.position)<3&&!other.dead)other.hp=Math.min(other.maxHp,other.hp+16)}}
-   if(e.def.behaviors.includes('shields')){e.supportTimer-=dt;if(e.supportTimer<=0){e.supportTimer=5;for(const other of this.enemies)if(other!==e&&other.position.distanceTo(e.position)<2.5)this.status.apply(other,'shield')}}
-   const slow=this.status.multiplier(e),stunned=this.status.prevented(e);if(!stunned)e.progress=Math.min(1,e.progress+(e.speed*slow*dt)/Math.max(1,e.path.curve.getLength()));
-   const point=e.path.curve.getPointAt(e.progress);e.model.position.copy(point);e.model.position.y+=.08;e.model.visible=!e.def.behaviors.includes('stealth')||this.isRevealed(e);e.position=e.model.position;
+
+   if(e.def.behaviors.includes('summons')){
+    e.summonTimer=(e.summonTimer??7)-dt;
+    if(e.summonTimer<=0){e.summonTimer=8;for(let n=0;n<3;n++){this.spawnEnemy(this.registry.enemy('swarmer'),this.wave,e.path.id);this.waves.active++}this.events.emit('onBossSummoned',{enemy:e,count:3})}
+   }
+   if(e.def.behaviors.includes('shockwave')){
+    e.shockTimer=(e.shockTimer??6)-dt;
+    if(e.shockTimer<=0){e.shockTimer=6;this.effect(e.position,0xe0b4ef,2.6);this.events.emit('onEnemyShockwave',{enemy:e})}
+   }
+   if(e.def.behaviors.includes('heals')){
+    e.supportTimer-=dt;
+    if(e.supportTimer<=0){e.supportTimer=4;for(let j=0;j<this.enemies.length;j++){const other=this.enemies[j];if(other===e||other.dead)continue;const dx=other.position.x-e.position.x,dy=other.position.y-e.position.y,dz=other.position.z-e.position.z;if(dx*dx+dy*dy+dz*dz<9)other.hp=Math.min(other.maxHp,other.hp+16)}}
+   }
+   if(e.def.behaviors.includes('shields')){
+    e.supportTimer-=dt;
+    if(e.supportTimer<=0){e.supportTimer=5;for(let j=0;j<this.enemies.length;j++){const other=this.enemies[j];if(other===e||other.dead)continue;const dx=other.position.x-e.position.x,dy=other.position.y-e.position.y,dz=other.position.z-e.position.z;if(dx*dx+dy*dy+dz*dz<6.25)this.status.apply(other,'shield')}}
+   }
+
+   const slow=this.status.multiplier(e),stunned=this.status.prevented(e);
+   if(!stunned)e.progress=Math.min(1,e.progress+(e.speed*slow*dt)/Math.max(1,e.pathLength));
+   e.path.curve.getPointAt(e.progress,e.model.position);e.model.position.y+=.08;e.position=e.model.position;
+   e.model.visible=!e.def.behaviors.includes('stealth')||this.isRevealed(e);
    if(e.def.behaviors.includes('bossPhases')&&e.hp<e.maxHp*.5&&e.phase===1){e.phase=2;e.speed*=1.28;this.events.emit('onBossPhase',{phase:2,enemy:e});this.effect(e.position,0xe7c785,3)}
    this.enemyFactory.setHealth(e.model,e.hp/e.maxHp);this.enemyFactory.update(e.model,dt,time,true);
-   if(e.progress>=.999){e.reached=true;e.dead=true;this.heart=Math.max(0,this.heart-(e.def.id==='boss'?6:e.def.id==='miniBoss'?3:1));this.enemyFactory.dispose(e.model);this.enemies=this.enemies.filter(x=>x!==e);this.waves.onEnemyRemoved();this.effect(point,0xdd8b78,1.5);this.events.emit('onHeartrootDamaged',{amount:e.def.id==='boss'?6:e.def.id==='miniBoss'?3:1,heart:this.heart});if(this.heart<=0)this.finish(false)}
+
+   if(e.progress>=.999){
+    e.reached=true;e.dead=true;const heartDamage=e.def.id==='boss'?6:e.def.id==='miniBoss'?3:1;
+    this.heart=Math.max(0,this.heart-heartDamage);this.enemyFactory.dispose(e.model);this.enemies.splice(i,1);this.waves.onEnemyRemoved();
+    this.effect(e.position,0xdd8b78,1.5);this.events.emit('onHeartrootDamaged',{amount:heartDamage,heart:this.heart});
+    if(this.heart<=0)this.finish(false);
+   }
   }
-  for(const t of this.towers){
-   if(t.behaviours.support||t.def.role==='support-buff'){for(const other of this.towers)if(other!==t&&other.model.position.distanceTo(t.model.position)<t.range)other.auraBoost=1.18;continue}
-   t.cooldown-=dt*(this.abilities.fireRateMultiplier()||1)*(t.auraBoost||1);t.auraBoost=1;
+  this.enemyFactory.updateHealthBars();
+
+  // Recompute support auras at 5 Hz instead of on every simulation tick.
+  this.auraUpdateTimer-=dt;
+  if(this.auraUpdateTimer<=0){
+   for(let i=0;i<this.towers.length;i++)this.towers[i].auraBoost=1;
+   for(let i=0;i<this.towers.length;i++){
+    const support=this.towers[i];if(!(support.behaviours.support||support.def.role==='support-buff'))continue;
+    const sx=support.model.position.x,sy=support.model.position.y,sz=support.model.position.z,rangeSq=support.range*support.range;
+    for(let j=0;j<this.towers.length;j++){const other=this.towers[j];if(other===support)continue;const dx=other.model.position.x-sx,dy=other.model.position.y-sy,dz=other.model.position.z-sz;if(dx*dx+dy*dy+dz*dz<rangeSq)other.auraBoost=Math.max(other.auraBoost,1.18)}
+   }
+   this.auraUpdateTimer=.2;
+  }
+  for(let i=0;i<this.towers.length;i++){
+   const t=this.towers[i];
+   if(t.behaviours.support||t.def.role==='support-buff'){this.wardFactory.update(t.model,dt,time);continue}
+   t.cooldown-=dt*(this.abilities.fireRateMultiplier()||1)*(t.auraBoost||1);
    if(t.cooldown<=0){const target=this.chooseTarget(t);if(target){this.fire(t,target);t.cooldown=t.fireRate||1}}
    this.wardFactory.update(t.model,dt,time);
   }
-  for(const p of [...this.projectiles]){if(p.target.dead||p.life<=0){this.projectilePool.release(p);p.dead=true;continue}const goal=p.target.position.clone();goal.y+=.6;const delta=goal.sub(p.mesh.position),distance=delta.length(),step=p.speed*dt;if(distance<step+.12){this.hit(p);this.projectilePool.release(p);p.dead=true}else{p.mesh.position.addScaledVector(delta.normalize(),step);p.life-=dt}}
-  this.projectiles=this.projectiles.filter(p=>!p.dead);
-  for(const e of [...this.effects]){e.life-=dt;e.mesh.scale.setScalar(1+(1-e.life/e.max)*e.scale*2);e.mesh.material.opacity=Math.max(0,e.life/e.max)*.75;if(e.life<=0){this.effectPool.release(e);e.dead=true}}
-  this.effects=this.effects.filter(e=>!e.dead);
-  for(const n of [...this.damageNumbers]){n.life-=dt;n.sprite.position.y+=dt*.7;n.sprite.material.opacity=Math.max(0,n.life/n.max);if(n.life<=0){this.world.scene.remove(n.sprite);n.texture.dispose();n.sprite.material.dispose();this.damageNumbers=this.damageNumbers.filter(x=>x!==n)}}
+
+  // Projectile integration uses scalar math; no temporary Vector3 instances.
+  for(let i=this.projectiles.length-1;i>=0;i--){
+   const p=this.projectiles[i],target=p.target;
+   if(!target||target.dead||p.life<=0){this.projectilePool.release(p);p.dead=true;this.projectiles.splice(i,1);continue}
+   const dx=target.position.x-p.mesh.position.x,dy=target.position.y+.6-p.mesh.position.y,dz=target.position.z-p.mesh.position.z;
+   const distanceSq=dx*dx+dy*dy+dz*dz,step=p.speed*dt,stepLimit=step+.12;
+   if(distanceSq<=stepLimit*stepLimit){this.hit(p);this.projectilePool.release(p);p.dead=true;this.projectiles.splice(i,1)}
+   else{const inv=step/Math.sqrt(distanceSq);p.mesh.position.x+=dx*inv;p.mesh.position.y+=dy*inv;p.mesh.position.z+=dz*inv;p.life-=dt}
+  }
+
+  for(let i=this.effects.length-1;i>=0;i--){
+   const e=this.effects[i];e.life-=dt;e.mesh.scale.setScalar(1+(1-e.life/e.max)*e.scale*2);e.mesh.material.opacity=Math.max(0,e.life/e.max)*.75;
+   if(e.life<=0){this.effectPool.release(e);e.dead=true;this.effects.splice(i,1)}
+  }
+  for(let i=this.damageNumbers.length-1;i>=0;i--){
+   const n=this.damageNumbers[i];n.life-=dt;n.sprite.position.y+=dt*.7;n.material.opacity=Math.max(0,n.life/n.max);
+   if(n.life<=0){n.sprite.visible=false;this.damageNumberPool.push(n);this.damageNumbers.splice(i,1)}
+  }
+
   this.waves.checkClear(({wave,reward})=>this.clearWave(reward,wave));
   this.comboTime-=dt;if(this.comboTime<=0)this.combo=0;
   if(this.autoStart&&!this.waves.running&&this.waves.wave>0)this.startWave(false);
@@ -182,6 +237,8 @@ export class BattleSession{
   this.projectilePool.releaseAll();this.effectPool.releaseAll();
   for(const pool of [this.projectilePool,this.effectPool])for(const item of pool.free){this.world.scene.remove(item.mesh);item.mesh.material.dispose()}
   this.projectileGeometry.dispose();this.effectGeometry.dispose();this.projectilePool.free.length=0;this.effectPool.free.length=0;
-  for(const n of this.damageNumbers){this.world.scene.remove(n.sprite);n.texture.dispose();n.sprite.material.dispose()}
-}
+  for(let i=0;i<this.damageNumbers.length;i++){const n=this.damageNumbers[i];this.world.scene.remove(n.sprite);n.texture.dispose();n.material.dispose()}
+  for(let i=0;i<this.damageNumberPool.length;i++){const n=this.damageNumberPool[i];this.world.scene.remove(n.sprite);n.texture.dispose();n.material.dispose()}
+  this.damageNumbers.length=0;this.damageNumberPool.length=0;
+ }
 }

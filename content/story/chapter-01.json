@@ -1,0 +1,26 @@
+{
+  "id":"chapter-01",
+  "chapter":1,
+  "title":"Whispers of the Grove",
+  "speaker":"Elarin, Keeper of Roots",
+  "portrait":"keeper-elar",
+  "scenes":{
+    "intro":[
+      {"speaker":"Elarin","text":"The Veil has thinned. I can hear the old roots calling beneath the stone."},
+      {"speaker":"Elarin","text":"The Heartroot still remembers the first dawn. Place your Guardian Wards, and let the grove remember how to stand."}
+    ],
+    "bossWarning":[
+      {"speaker":"Elarin","text":"A deeper silence is moving through the roots. This is no wandering Wisp. Ready the sanctuary."}
+    ],
+    "bossPhase":[
+      {"speaker":"Elarin","text":"The Hollow Regent is changing its shape! Hold the line. The Heartroot must not be silenced."}
+    ],
+    "heartDanger":[
+      {"speaker":"Elarin","text":"The Heartroot is fading. Gather the Wards close and defend the last light!"}
+    ],
+    "victory":[
+      {"speaker":"Elarin","text":"The grove breathes again. You have not ended the Veil, but you have reminded it that life can answer."}
+    ]
+  },
+  "triggers":{"intro":"expeditionStart","bossWarning":"wave:5","bossPhase":"onBossPhase","heartDanger":"heartroot:5","victory":"onChapterComplete"}
+}

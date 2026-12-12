@@ -3,12 +3,25 @@ import {WaveSystem} from './WaveSystem.js';
 import {StatusSystem} from './StatusSystem.js';
 import {AbilitySystem} from './AbilitySystem.js';
 import {SeededRandom} from '../core/SeededRandom.js';
+import {ObjectPool} from '../core/ObjectPool.js';
 
 export class BattleSession{
  constructor({world,renderer,registry,wardFactory,enemyFactory,events,config,progression}){
   this.world=world;this.map=world.map;this.renderer=renderer;this.registry=registry;this.wardFactory=wardFactory;this.enemyFactory=enemyFactory;this.events=events;this.config=config;this.progression=progression;
   this.rng=new SeededRandom(this.map.chapter*1801+77);this.waves=new WaveSystem(this.map,registry.data.enemies,config.economy,config.difficulty,events);this.status=new StatusSystem(registry.data.statuses,events);this.abilities=new AbilitySystem(registry.data.abilities,this.status,events);
-  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.essence=config.economy.startingEssence+(progression?.profile.talents.essenceHarvest||0)*15;this.heart=config.difficulty.heartrootHealth+(progression?.profile.talents.heartrootMemory||0)*2;this.maxHeart=this.heart;this.talentDamage=1+(progression?.profile.talents.wardResonance||0)*.05;this.speed=1;this.paused=false;this.gameOver=false;this.targetMode='first';this.autoStart=false;this.selectedTower=null;this.abilityCast={};this.elapsed=0;this.lastClear=0;this.kills=0;this.combo=0;this.comboTime=0;this.damageNumbers=[];
+  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];
+  this.projectileGeometry=new THREE.IcosahedronGeometry(.12,1);
+  this.projectilePool=new ObjectPool(
+   ()=>{const mesh=new THREE.Mesh(this.projectileGeometry,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:1}));mesh.visible=false;this.world.scene.add(mesh);return {visible:false,mesh}},
+   (p,data)=>{p.visible=true;p.mesh.visible=true;p.mesh.material.color.setHex(data.color);p.mesh.position.copy(data.start);p.target=data.target;p.tower=data.tower;p.speed=data.speed;p.damage=data.damage;p.life=data.life;p.color=data.color;p.dead=false},
+   32
+  );
+  this.effectGeometry=new THREE.TorusGeometry(.35,.035,6,24);
+  this.effectPool=new ObjectPool(
+   ()=>{const mesh=new THREE.Mesh(this.effectGeometry,new THREE.MeshBasicMaterial({color:0xa4e0b1,transparent:true,opacity:.75,side:THREE.DoubleSide,depthWrite:false}));mesh.visible=false;this.world.scene.add(mesh);return {visible:false,mesh}},
+   (e,data)=>{e.visible=true;e.mesh.visible=true;e.mesh.material.color.setHex(data.color);e.mesh.material.opacity=.75;e.mesh.position.copy(data.position);e.mesh.position.y+=.15;e.mesh.rotation.x=Math.PI/2;e.mesh.scale.setScalar(1);e.life=.55;e.max=.55;e.scale=data.scale;e.dead=false},
+   24
+  );this.essence=config.economy.startingEssence+(progression?.profile.talents.essenceHarvest||0)*15;this.heart=config.difficulty.heartrootHealth+(progression?.profile.talents.heartrootMemory||0)*2;this.maxHeart=this.heart;this.talentDamage=1+(progression?.profile.talents.wardResonance||0)*.05;this.speed=1;this.paused=false;this.gameOver=false;this.targetMode='first';this.autoStart=false;this.selectedTower=null;this.abilityCast={};this.elapsed=0;this.lastClear=0;this.kills=0;this.combo=0;this.comboTime=0;this.damageNumbers=[];
  }
  get wave(){return this.waves.wave}
  startWave(early=false){
@@ -73,8 +86,8 @@ export class BattleSession{
  isRevealed(enemy){return this.towers.some(t=>t.def.id==='sunwell'&&t.model.position.distanceTo(enemy.position)<t.range+2)}
  fire(tower,target){
   const start=tower.model.position.clone();start.y+=1.7;const color=tower.def.id==='sunwell'?0xffdc8b:tower.def.id==='aether'?0xb7a6ff:0x9fe1ae;
-  const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:1});const geometry=new THREE.IcosahedronGeometry(.12,1);const orb=new THREE.Mesh(geometry,material);orb.position.copy(start);this.world.scene.add(orb);
-  const projectile={mesh:orb,target,tower,speed:10,damage:tower.damage,life:2,color};this.projectiles.push(projectile);this.events.emit('onProjectileFired',{tower,target,projectile});
+  const projectile=this.projectilePool.acquire({start,target,tower,speed:10,damage:tower.damage,life:2,color});
+  this.projectiles.push(projectile);this.events.emit('onProjectileFired',{tower,target,projectile});
  }
  hit(projectile){
   const t=projectile.tower,enemy=projectile.target;if(!enemy||enemy.dead)return;
@@ -90,7 +103,7 @@ export class BattleSession{
   if(t.special==='chain'){const next=this.enemies.find(e=>e!==enemy&&!e.dead&&e.position.distanceTo(enemy.position)<3);if(next)this.damage(next,projectile.damage*.55,t.def.damageType,'aether-chain')}
  }
  effect(position,color=0xa4e0b1,scale=1){
-  const material=new THREE.MeshBasicMaterial({color,transparent:true,opacity:.75,side:THREE.DoubleSide,depthWrite:false});const mesh=new THREE.Mesh(new THREE.TorusGeometry(.35,.035,6,24),material);mesh.position.copy(position);mesh.position.y+=.15;mesh.rotation.x=Math.PI/2;this.world.scene.add(mesh);this.effects.push({mesh,life:.55,max:.55,scale});
+  const effect=this.effectPool.acquire({position,color,scale});this.effects.push(effect);
  }
  addDamageNumber(position,amount){
   const canvas=document.createElement('canvas');canvas.width=128;canvas.height=48;const c=canvas.getContext('2d');c.font='bold 30px system-ui';c.textAlign='center';c.strokeStyle='#132018';c.lineWidth=5;c.strokeText(Math.round(amount),64,34);c.fillStyle='#fff1c5';c.fillText(Math.round(amount),64,34);const texture=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));sprite.position.copy(position);sprite.position.y+=1.5;sprite.scale.set(1,.4,1);this.world.scene.add(sprite);this.damageNumbers.push({sprite,texture,life:.7,max:.7});
@@ -114,8 +127,10 @@ export class BattleSession{
    if(t.cooldown<=0){const target=this.chooseTarget(t);if(target){this.fire(t,target);t.cooldown=t.fireRate||1}}
    this.wardFactory.update(t.model,dt,time);
   }
-  for(const p of [...this.projectiles]){if(p.target.dead||p.life<=0){this.world.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();this.projectiles=this.projectiles.filter(x=>x!==p);continue}const goal=p.target.position.clone();goal.y+=.6;const delta=goal.sub(p.mesh.position),distance=delta.length(),step=p.speed*dt;if(distance<step+.12){this.hit(p);p.life=0}else{p.mesh.position.addScaledVector(delta.normalize(),step);p.life-=dt}}
-  for(const e of [...this.effects]){e.life-=dt;e.mesh.scale.setScalar(1+(1-e.life/e.max)*e.scale*2);e.mesh.material.opacity=Math.max(0,e.life/e.max)*.75;if(e.life<=0){this.world.scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose();this.effects=this.effects.filter(x=>x!==e)}}
+  for(const p of [...this.projectiles]){if(p.target.dead||p.life<=0){this.projectilePool.release(p);p.dead=true;continue}const goal=p.target.position.clone();goal.y+=.6;const delta=goal.sub(p.mesh.position),distance=delta.length(),step=p.speed*dt;if(distance<step+.12){this.hit(p);this.projectilePool.release(p);p.dead=true}else{p.mesh.position.addScaledVector(delta.normalize(),step);p.life-=dt}}
+  this.projectiles=this.projectiles.filter(p=>!p.dead);
+  for(const e of [...this.effects]){e.life-=dt;e.mesh.scale.setScalar(1+(1-e.life/e.max)*e.scale*2);e.mesh.material.opacity=Math.max(0,e.life/e.max)*.75;if(e.life<=0){this.effectPool.release(e);e.dead=true}}
+  this.effects=this.effects.filter(e=>!e.dead);
   for(const n of [...this.damageNumbers]){n.life-=dt;n.sprite.position.y+=dt*.7;n.sprite.material.opacity=Math.max(0,n.life/n.max);if(n.life<=0){this.world.scene.remove(n.sprite);n.texture.dispose();n.sprite.material.dispose();this.damageNumbers=this.damageNumbers.filter(x=>x!==n)}}
   this.waves.checkClear(({wave,reward})=>this.clearWave(reward,wave));
   this.comboTime-=dt;if(this.comboTime<=0)this.combo=0;
@@ -127,5 +142,13 @@ export class BattleSession{
  snapshot(){return{mapId:this.map.id,wave:this.wave,heart:this.heart,essence:this.essence,kills:this.kills,towers:this.towers.map(t=>({towerId:t.def.id,slotIndex:t.slotIndex,level:t.level,branch:t.branch,damage:t.damage,range:t.range,fireRate:t.fireRate}))}}
  restore(data){if(!data)return;const savedEssence=data.essence??this.essence;this.heart=data.heart||this.heart;this.essence=999999;this.waves.wave=data.wave||0;this.kills=data.kills||0;for(const t of data.towers||[]){const ok=this.placeWard(t.slotIndex,t.towerId);if(ok){const ward=this.towers[this.towers.length-1];while(ward.level<t.level){const branch=t.level===3?(t.branch||'A'):null;const result=this.upgradeTower(ward,branch);if(result!==true)break}}}this.essence=savedEssence;this.essenceChanged()}
  setAutoStart(value){this.autoStart=value;this.events.emit('onAutoStart',{value})}
- dispose(){for(const e of this.enemies)this.enemyFactory.dispose(e.model);for(const t of this.towers)this.wardFactory.remove(t.model);for(const p of this.projectiles){this.world.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose()}for(const e of this.effects){this.world.scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose()}}
+ dispose(){
+  for(const e of this.enemies)this.enemyFactory.dispose(e.model);
+  this.enemyFactory.clear?.();
+  for(const t of this.towers)this.wardFactory.remove(t.model);
+  this.projectilePool.releaseAll();this.effectPool.releaseAll();
+  for(const pool of [this.projectilePool,this.effectPool])for(const item of pool.free){this.world.scene.remove(item.mesh);item.mesh.material.dispose()}
+  this.projectileGeometry.dispose();this.effectGeometry.dispose();this.projectilePool.free.length=0;this.effectPool.free.length=0;
+  for(const n of this.damageNumbers){this.world.scene.remove(n.sprite);n.texture.dispose();n.sprite.material.dispose()}
+}
 }

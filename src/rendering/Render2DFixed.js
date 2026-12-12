@@ -149,7 +149,7 @@ export class Render2DFixed extends RenderBackend{
   super('fixed2d',canvas);this.root=root;this.config=config;this.cache=new MapBakeCache();
   this.ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});
   if(!this.ctx)throw new Error('Canvas 2D rendering is unavailable on this device.');
-  this.image=null;this.mapRect={x:0,y:0,width:1,height:1};this.viewWidth=1;this.viewHeight=1;this.dpr=1;
+  this.image=null;this.initGeneration=0;this.mapRect={x:0,y:0,width:1,height:1};this.viewWidth=1;this.viewHeight=1;this.dpr=1;
   this.worldW=1;this.worldD=1;this.frameMs=16.67;this.fps=60;this.frames=0;this.frameClock=0;this.lastTime=0;
   this.spriteCount=0;this.canvasOps=0;this.drawList=[];this.drawList.sort(this.sortEntities);
   this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});this.profilerVisible=false;
@@ -160,11 +160,15 @@ export class Render2DFixed extends RenderBackend{
   this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(root);this.resize();
  }
  async init(map,world,session){
+  const generation=++this.initGeneration;
   this.map=map;this.world=world;this.session=session;this.worldW=map.size.width+this.margin*2;this.worldD=map.size.depth+this.margin*2;
   const bakeVersion=this.config.cameraModes?.bakeVersion||MAP_BAKE_VERSION;
   const bake=await this.cache.getOrCreate(map,this.margin,async()=>makeMapBake(map,this.margin).canvas,bakeVersion);
+  if(generation!==this.initGeneration){bake.image?.close?.();return}
   this.image=bake.image;this.bakeKey=bake.key;this.bakeCached=bake.cached;
-  await this.buildSpriteAtlas(session);this.resize();
+  await this.buildSpriteAtlas(session);
+  if(generation!==this.initGeneration)return;
+  this.resize();
  }
  syncEntities(session){this.session=session}
  resize(){
@@ -286,7 +290,7 @@ export class Render2DFixed extends RenderBackend{
  }
  setProfilerVisible(value){this.profilerVisible=!!value;this.profiler.hidden=!value}
  recenter(){}
- async setWorld(map,world,session){this.image?.close?.();this.image=null;return this.init(map,world,session)}
+ async setWorld(map,world,session){this.initGeneration++;this.image?.close?.();this.image=null;return this.init(map,world,session)}
  dispose(){
   this.resizeObserver?.disconnect();this.image?.close?.();this.image=null;this.cache.dispose();
   this.spriteAtlas.dispose();this.profiler.remove();

@@ -67,7 +67,7 @@ export class GameApp{
   this.renderer.ambient.color.set(this.map.lighting.ambient);this.renderer.ambient.intensity=this.map.lighting.ambientIntensity;
   this.renderer.sun.color.set(this.map.lighting.sun);this.renderer.sun.intensity=this.map.lighting.sunIntensity;
   this.renderer.target.set(...this.map.camera.target);this.renderer.setMapBounds(this.map.size.width,this.map.size.depth,this.map.camera);this.renderer.cameraController.setZoom(this.map.camera.zoom||1);this.renderer.updateCamera();
-  this.wardFactory=new WardFactory(this.textures,this.renderer.scene);this.enemyFactory=new EnemyFactory(this.renderer.scene,this.textures,this.renderer.camera);
+  this.wardFactory=new WardFactory(this.textures,this.renderer.scene);this.enemyFactory=new EnemyFactory(this.renderer.scene,this.textures,this.renderer.camera,{capacity:this.registry.data.config.performance.maxEnemyHealthBars||256});
   this.session=new BattleSession({world:this.world,renderer:this.renderer,registry:this.registry,wardFactory:this.wardFactory,enemyFactory:this.enemyFactory,events:this.events,config:this.registry.data.config,progression:this.progression});
   this.session.essenceChanged();
  }

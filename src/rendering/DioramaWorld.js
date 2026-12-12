@@ -53,7 +53,7 @@ export class DioramaWorld{
    const width=path.lane==='air'?.48:1.55;
    for(let i=0;i<samples.length;i++){
     const p=samples[i],t=curve.getTangent(i/(samples.length-1)),side=V(-t.z,0,t.x).normalize();
-    for(const sign of [-1,1]){const q=p.clone().addScaledVector(side,sign*width);positions.push(q.x,q.y-(path.lane==='air'?0.015:.045),q.z);uv.push(i/8,sign>0?1:0)}
+    for(const sign of [-1,1]){const q=p.clone().addScaledVector(side,sign*width);positions.push(q.x,q.y-(path.lane==='air'?0.015:.13),q.z);uv.push(i/8,sign>0?1:0)}
    }
    for(let i=0;i<samples.length-1;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
@@ -115,10 +115,43 @@ export class DioramaWorld{
  nearSlot(x,z,r=1){return this.map.buildSlots.some(s=>Math.hypot(s.position[0]-x,s.position[2]-z)<r)}
  buildFlora(){
   const density=this.q.foliageDensity||1,count=Math.floor((this.map.decor.trees||45)*density),leafMat=this.materials.leaves;
-  for(let i=0;i<count;i++){let x=this.rng.range(-14,14),z=this.rng.range(-8.5,8.5);if(this.nearAnyPath(x,z,2.2)||this.nearSlot(x,z,1.6))continue;this.makeTree(x,z,this.rng.range(.7,1.35))}
+  this.makeInstancedTrees(count);
   this.makeInstancedDecor('rock',Math.floor(70*density));this.makeInstancedDecor('fern',Math.floor((this.map.decor.ferns||80)*density));this.makeInstancedDecor('mushroom',Math.floor((this.map.decor.mushrooms||30)*density));this.makeInstancedDecor('flower',Math.floor((this.map.decor.flowers||160)*density));
   // Clustered floating pollen motes
   const pollenGeo=new THREE.SphereGeometry(.025,6,6),pollenMat=new THREE.MeshBasicMaterial({color:0xe5e8a4,transparent:true,opacity:.7});const motes=new THREE.InstancedMesh(pollenGeo,pollenMat,150),dummy=new THREE.Object3D();this.pollen=motes;for(let i=0;i<150;i++){dummy.position.set(this.rng.range(-14,14),this.rng.range(.3,4),this.rng.range(-8,8));dummy.scale.setScalar(this.rng.range(.5,2));dummy.updateMatrix();motes.setMatrixAt(i,dummy.matrix)}this.groups.decor.add(motes);
+ }
+ makeInstancedTrees(count){
+  if(!count)return;
+  const trunkGeo=new THREE.CylinderGeometry(.18,.36,2.8,10,2);
+  const branchGeo=new THREE.CylinderGeometry(.065,.16,1.55,8,2);
+  const canopyGeo=new THREE.IcosahedronGeometry(.72,2);
+  const trunks=new THREE.InstancedMesh(trunkGeo,this.materials.bark,count);
+  const branches=new THREE.InstancedMesh(branchGeo,this.materials.bark,count*3);
+  const crowns=new THREE.InstancedMesh(canopyGeo,this.materials.leaves,count*9);
+  const dummy=new THREE.Object3D(),up=new THREE.Vector3(0,1,0);
+  let trunkIndex=0,branchIndex=0,crownIndex=0,tries=0;
+  while(trunkIndex<count&&tries<count*12){
+   tries++;
+   const x=this.rng.range(-14,14),z=this.rng.range(-8.5,8.5);
+   if(this.nearAnyPath(x,z,2.2)||this.nearSlot(x,z,1.6))continue;
+   const y=this.heightAt(x,z),scale=this.rng.range(.72,1.42),yaw=this.rng.range(0,Math.PI*2);
+   dummy.position.set(x,y+1.35*scale,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunks.setMatrixAt(trunkIndex++,dummy.matrix);
+   const trunkColor=new THREE.Color().setHSL(.075+this.rng.range(-.018,.018),.28+this.rng.range(0,.1),.27+this.rng.range(0,.1));trunks.setColorAt(trunkIndex-1,trunkColor);
+   for(let b=0;b<3;b++){
+    const a=yaw+b*Math.PI*2/3,dir=new THREE.Vector3(Math.cos(a)*.62,.78,Math.sin(a)*.62).normalize();
+    dummy.position.set(x+Math.cos(a)*.38*scale,y+2.02*scale,z+Math.sin(a)*.38*scale);
+    dummy.quaternion.setFromUnitVectors(up,dir);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();branches.setMatrixAt(branchIndex++,dummy.matrix);
+   }
+   for(let leaf=0;leaf<9;leaf++){
+    const a=yaw+leaf*2.399963,ring=this.rng.range(.22,1.0),height=this.rng.range(2.65,3.75);
+    dummy.position.set(x+Math.cos(a)*ring*scale,y+height*scale,z+Math.sin(a)*ring*scale);
+    dummy.rotation.set(this.rng.range(-.22,.22),a+this.rng.range(-.35,.35),this.rng.range(-.22,.22));
+    const size=this.rng.range(.68,1.18)*scale;dummy.scale.set(size*1.15,size*.82,size*.96);dummy.updateMatrix();crowns.setMatrixAt(crownIndex,dummy.matrix);
+    const tint=new THREE.Color().setHSL(.30+this.rng.range(-.035,.035),.34+this.rng.range(0,.18),.29+this.rng.range(0,.18));crowns.setColorAt(crownIndex++,tint);
+   }
+  }
+  trunks.count=trunkIndex;branches.count=branchIndex;crowns.count=crownIndex;
+  for(const inst of [trunks,branches,crowns]){inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;inst.castShadow=true;inst.receiveShadow=true;this.groups.decor.add(inst)}
  }
  makeTree(x,z,s){
   const y=this.heightAt(x,z),tree=new THREE.Group();tree.position.set(x,y,z);tree.scale.setScalar(s);this.groups.decor.add(tree);

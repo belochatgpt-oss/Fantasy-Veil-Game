@@ -1,0 +1,65 @@
+import {Render25D} from './Render25D.js';
+import {Render2DFixed} from './Render2DFixed.js';
+
+const MODES=['free25d','fixed2d'];
+
+export class RenderModeManager{
+ constructor(renderer,root,canvas2d,config){
+  this.renderer=renderer;this.root=root;this.canvas2d=canvas2d;this.config=config;
+  this.free=new Render25D(renderer);this.fixed=new Render2DFixed(root,canvas2d,config);
+  this.backends={free25d:this.free,fixed2d:this.fixed};this.mode='free25d';
+  this.map=null;this.world=null;this.session=null;this.profilerVisible=false;this.transitionToken=0;
+  this.free.canvas.style.transition='opacity 420ms ease';
+  this.fixed.canvas.style.transition='opacity 420ms ease';
+  this.free.canvas.style.opacity='1';this.fixed.canvas.style.opacity='0';
+  this.fixed.canvas.style.display='none';this.fixed.canvas.style.pointerEvents='none';
+ }
+ async init(map,world,session,initialMode='free25d'){
+  this.map=map;this.world=world;this.session=session;
+  await this.free.init(map,world,session);
+  if(initialMode==='fixed2d')await this.switchTo('fixed2d',false);
+  else this.setVisible('free25d',false);
+ }
+ async attach(map,world,session){
+  this.map=map;this.world=world;this.session=session;
+  await this.free.init(map,world,session);
+  if(this.mode==='fixed2d')await this.fixed.setWorld(map,world,session);
+  else this.fixed.syncEntities(session);
+ }
+ get active(){return this.backends[this.mode]}
+ async switchTo(mode,animate=true){
+  if(!MODES.includes(mode))throw new Error('Unknown camera mode: '+mode);
+  if(mode===this.mode)return false;
+  if(mode==='fixed2d'&&!this.fixed.image)await this.fixed.init(this.map,this.world,this.session);
+  if(mode==='free25d')this.free.init(this.map,this.world,this.session);
+  this.mode=mode;
+  this.session?.setRenderMode(mode);
+  this.setVisible(mode,animate);
+  return true;
+ }
+ setVisible(mode,animate=true){
+  const outgoing=mode==='fixed2d'?this.free.canvas:this.fixed.canvas;
+  const incoming=mode==='fixed2d'?this.fixed.canvas:this.free.canvas;
+  const token=++this.transitionToken;
+  incoming.style.display='block';incoming.style.pointerEvents='auto';outgoing.style.pointerEvents='none';
+  if(!animate){incoming.style.opacity='1';outgoing.style.opacity='0';return}
+  incoming.style.opacity='0';incoming.getBoundingClientRect();
+  requestAnimationFrame(()=>{if(token!==this.transitionToken)return;incoming.style.opacity='1';outgoing.style.opacity='0'});
+  window.setTimeout(()=>{if(token!==this.transitionToken)return;outgoing.style.display='none'},460);
+ }
+ setProfilerVisible(value){
+  this.profilerVisible=!!value;
+  if(this.mode==='fixed2d'){this.renderer.setProfilerVisible(false);this.fixed.setProfilerVisible(value)}
+  else{this.fixed.setProfilerVisible(false);this.renderer.setProfilerVisible(value)}
+ }
+ resize(){this.free.resize();this.fixed.resize()}
+ syncEntities(session){this.session=session;this.active.syncEntities(session)}
+ renderFrame(delta,time,session){
+  if(session)this.session=session;
+  this.active.renderFrame(delta,time,this.session);
+ }
+ screenToWorld(clientX,clientY){return this.active.screenToWorld(clientX,clientY)}
+ worldToScreen(x,z,out){return this.active.worldToScreen(x,z,out)}
+ recenter(){this.active.recenter()}
+ dispose(){this.fixed.dispose();this.free.dispose();this.renderer.dispose()}
+}

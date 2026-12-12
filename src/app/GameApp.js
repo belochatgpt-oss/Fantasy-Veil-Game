@@ -42,7 +42,9 @@ export class GameApp{
    this.mapLoader=new MapLoader(this.registry,(scene,map,textures,quality,events)=>new DioramaWorld(scene,map,textures,quality,events));
    this.progress(.57,'RAISING THE ISLAND','Building the Veilbound Grove…');
    await this.loadMap('veiled-grove');
-   const storedMode=this.profile.settings.cameraMode||localStorage.getItem('fantasy-veil-camera-mode')||this.registry.data.config.cameraModes?.default||'free25d';
+   let localCameraMode=null;try{localCameraMode=localStorage.getItem('fantasy-veil-camera-mode')}catch{}
+   const requestedMode=this.profile.settings.cameraMode||localCameraMode||this.registry.data.config.cameraModes?.default||'free25d';
+   const storedMode=['free25d','fixed2d'].includes(requestedMode)?requestedMode:'free25d';
    this.renderModes=new RenderModeManager(this.renderer,root,$('game-canvas-2d'),this.registry.data.config);
    await this.renderModes.init(this.map,this.world,this.session,storedMode);
    if(new URLSearchParams(location.search).has('cameraBoundsTest')){const results=this.renderer.cameraController.runBoundsSanitySweep();console.table(results);console.info('Fantasy Veil camera bounds passed all corner sweeps.')}

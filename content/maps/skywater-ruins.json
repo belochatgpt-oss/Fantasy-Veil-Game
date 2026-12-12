@@ -18,6 +18,6 @@
   "decor":{"trees":32,"rocks":55,"ferns":58,"mushrooms":20,"flowers":95,"ruins":12,"lanterns":14,"runestones":12,"bridgeCount":3},
   "spawn":{"mist-bridge":"west","broken-arch":"west","high-current":"west"},
   "exit":{"position":[17,0,0]},
-  "waves":[{"groups":[{"enemy":"wisp","count":10,"interval":1}]},{"groups":[{"enemy":"flyer","count":8,"interval":1.2},{"enemy":"runner","count":8,"interval":.9}]}],
+  "waves":[{"groups":[{"enemy":"wisp","count":10,"interval":1}]},{"groups":[{"enemy":"flyer","count":8,"interval":1.2},{"enemy":"runner","count":8,"interval":0.9}]}],
   "music":"skywater-memory","portrait":"chapter-02"
 }

@@ -18,6 +18,7 @@
 <body>
 <main id="game-root">
   <canvas id="game-canvas" aria-label="Fantasy Veil three-dimensional battlefield"></canvas>
+  <canvas id="game-canvas-2d" aria-label="Fantasy Veil fixed camera battlefield"></canvas>
   <div id="boot-screen" class="boot-screen">
     <div class="boot-emblem">✧</div><div class="boot-title">FANTASY VEIL</div><div id="boot-status">AWAKENING THE REALM</div>
     <div class="boot-track"><span id="boot-progress"></span></div>
@@ -26,7 +27,7 @@
   </div>
 
   <section id="menu-screen" class="screen menu-screen">
-    <div class="menu-brand"><span>✧</span><b>FANTASY VEIL<small>THE GAME</small></b><em>REALM EXPEDITION · 0.51</em></div>
+    <div class="menu-brand"><span>✧</span><b>FANTASY VEIL<small>THE GAME</small></b><em>REALM EXPEDITION · 0.60</em></div>
     <div class="menu-copy"><p class="eyebrow">CHAPTER I · THE VEILBOUND GROVE</p><h1>Whispers of<br><i>the Grove</i></h1><p>The Heartroot remembers. The Veil is stirring.<br>Awaken the Guardian Wards and protect the living sanctuary.</p>
       <div class="menu-actions"><button id="new-expedition" class="btn btn-gold">BEGIN EXPEDITION <span>✦</span></button><button id="continue-expedition" class="btn btn-glass" hidden>CONTINUE EXPEDITION</button></div>
     </div>
@@ -43,7 +44,7 @@
     <div class="resource"><small>HEARTROOT</small><strong id="heart-value">♥ 20</strong><div class="bar"><i id="heart-bar"></i></div></div>
     <div class="resource"><small>ESSENCE</small><strong id="essence-value">✧ 220</strong></div>
     <div class="resource wave-resource"><small>EXPEDITION</small><strong id="wave-value">WAVE 0 / 20</strong><div class="bar"><i id="wave-bar"></i></div></div>
-    <div class="hud-buttons"><button id="speed-button" class="square-btn">1×</button><button id="pause-button" class="square-btn">Ⅱ</button><button id="settings-button" class="square-btn">⚙</button></div>
+    <div class="hud-buttons"><button id="speed-button" class="square-btn">1×</button><button id="camera-mode-button" class="square-btn" aria-label="Switch camera mode">2.5D</button><button id="camera-recenter-button" class="square-btn" aria-label="Recenter camera">◎</button><button id="pause-button" class="square-btn">Ⅱ</button><button id="settings-button" class="square-btn">⚙</button></div>
   </header>
 
   <aside id="wave-preview" class="wave-preview" hidden><b>NEXT RIFT WAVE</b><div id="preview-list"></div><button id="early-wave" class="btn btn-mini">CALL WAVE EARLY · BONUS ESSENCE</button></aside>

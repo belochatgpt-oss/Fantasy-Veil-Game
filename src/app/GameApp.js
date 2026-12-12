@@ -13,7 +13,7 @@ import {ProgressionSystem} from '../systems/ProgressionSystem.js';
 import {AudioSystem} from '../systems/AudioSystem.js';
 import {SaveManager} from '../persistence/SaveManager.js';
 import {UIController} from '../ui/UIController.js';
-import {registerDefaultBehaviors,BehaviorRegistry} from './BehaviorRegistry.js';
+import {registerDefaultBehaviors,BehaviorRegistry} from '../core/BehaviorRegistry.js';
 
 const $=id=>document.getElementById(id);
 export class GameApp{

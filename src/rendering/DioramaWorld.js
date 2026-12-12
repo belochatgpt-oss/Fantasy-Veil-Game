@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {SeededRandom} from '../core/SeededRandom.js';
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
-function mesh(geo,mat,parent,pos){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function mesh(geo,mat,parent,pos){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m}
 export class DioramaWorld{
  constructor(scene,map,textures,quality,events){this.scene=scene;this.root=new THREE.Group();this.root.name='DioramaWorldRoot';scene.add(this.root);this.map=map;this.tx=textures;this.q=quality;this.events=events;this.rng=new SeededRandom(map.id.length*812+map.chapter*93);this.slots=[];this.slotHitObjects=[];this.animated=[];this.lights=[];this.pathCurves=[];this.water=[];this.groups={decor:new THREE.Group(),paths:new THREE.Group(),slots:new THREE.Group(),heart:new THREE.Group()};Object.values(this.groups).forEach(g=>this.root.add(g));this.materials=this.makeMaterials()}
  makeMaterials(){return{
@@ -17,7 +17,47 @@ export class DioramaWorld{
  }}
  heightAt(x,z){const a=Math.sin(x*.48+this.map.chapter)*.16,b=Math.cos(z*.58)*.13,c=Math.sin((x+z)*.31)*.12;const edge=Math.max(Math.abs(x)/(this.map.size.width*.5),Math.abs(z)/(this.map.size.depth*.5));return .15+a+b+c-Math.max(0,edge-.55)*.6}
  build(){
-  this.buildIsland();this.buildTerrain();this.buildPaths();this.buildWater();this.buildSlots();this.buildHeartroot();this.buildRuins();this.buildFlora();this.buildLanterns();this.buildLightShafts();return this
+  this.buildSurroundings();this.buildIsland();this.buildTerrain();this.buildPaths();this.buildWater();this.buildSlots();this.buildHeartroot();this.buildRuins();this.buildFlora();this.buildLanterns();this.buildLightShafts();return this
+ }
+ buildSurroundings(){
+  const w=this.map.size.width,d=this.map.size.depth;
+  const ocean=this.materials.water.clone();ocean.color.set(0x164d55);ocean.roughness=.28;ocean.metalness=.22;ocean.clearcoat=.72;ocean.transparent=false;ocean.opacity=1;ocean.side=THREE.FrontSide;
+  const geo=new THREE.PlaneGeometry(w+78,d+66,56,44);geo.rotateX(-Math.PI/2);
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,.035*Math.sin(x*.19+z*.11)+.018*Math.cos(z*.31))}
+  geo.computeVertexNormals();
+  const sea=new THREE.Mesh(geo,ocean);sea.position.y=-4.35;sea.receiveShadow=false;sea.castShadow=false;this.root.add(sea);this.openWater=sea;
+
+  // A ring of small distant islets gives the camera a designed horizon when panning.
+  const rockGeo=new THREE.DodecahedronGeometry(1.6,1),trunkGeo=new THREE.CylinderGeometry(.12,.2,1.45,7),canopyGeo=new THREE.IcosahedronGeometry(.72,1);
+  const rockMat=this.materials.stone,woodMat=this.materials.bark,leafMat=this.materials.leaves;
+  const positions=[
+   [-this.map.size.width*.5-9,-this.map.size.depth*.5-7],
+   [ this.map.size.width*.5+9,-this.map.size.depth*.5-7],
+   [-this.map.size.width*.5-9, this.map.size.depth*.5+7],
+   [ this.map.size.width*.5+9, this.map.size.depth*.5+7],
+   [0,-this.map.size.depth*.5-11],[0,this.map.size.depth*.5+11]
+  ];
+  const rocks=new THREE.InstancedMesh(rockGeo,rockMat,positions.length);
+  const trunks=new THREE.InstancedMesh(trunkGeo,woodMat,positions.length);
+  const crowns=new THREE.InstancedMesh(canopyGeo,leafMat,positions.length*3);
+  const dummy=new THREE.Object3D(),color=new THREE.Color();let crownIndex=0;
+  positions.forEach(([x,z],i)=>{
+   const size=this.rng.range(.72,1.18);
+   dummy.position.set(x,-3.4-this.rng.range(0,.5),z);dummy.rotation.set(this.rng.range(-.2,.2),this.rng.range(0,6),this.rng.range(-.2,.2));dummy.scale.set(size*1.5,.55*size,size*1.2);dummy.updateMatrix();rocks.setMatrixAt(i,dummy.matrix);
+   color.setHSL(.28+this.rng.range(-.025,.025),.12,.27+this.rng.range(-.03,.03));rocks.setColorAt(i,color);
+   dummy.position.set(x,-2.2,z);dummy.rotation.set(0,this.rng.range(0,6),0);dummy.scale.setScalar(size);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
+   for(let j=0;j<3;j++){
+    const a=j*2.1+this.rng.range(-.3,.3),r=this.rng.range(.15,.6),leafSize=this.rng.range(.7,1.05)*size;
+    dummy.position.set(x+Math.cos(a)*r,-1.3+this.rng.range(-.08,.45),z+Math.sin(a)*r);
+    dummy.rotation.set(this.rng.range(-.15,.15),a,this.rng.range(-.15,.15));dummy.scale.set(leafSize,leafSize*.78,leafSize);dummy.updateMatrix();crowns.setMatrixAt(crownIndex,dummy.matrix);
+    color.setHSL(.30+this.rng.range(-.025,.025),.38,.31+this.rng.range(-.03,.08));crowns.setColorAt(crownIndex++,color);
+   }
+  });
+  rocks.instanceMatrix.needsUpdate=true;trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;
+  rocks.instanceColor.needsUpdate=true;crowns.instanceColor.needsUpdate=true;
+  rocks.castShadow=false;trunks.castShadow=false;crowns.castShadow=false;
+  this.groups.decor.add(rocks,trunks,crowns);
  }
  buildIsland(){
   const w=this.map.size.width,d=this.map.size.depth,h=this.map.size.height;
@@ -83,10 +123,13 @@ export class DioramaWorld{
   stones.count=n;stones.castShadow=true;stones.receiveShadow=true;this.groups.paths.add(stones);
  }
  buildWater(){
-  const mat=this.materials.water.clone();mat.transparent=true;mat.opacity=.86;mat.side=THREE.DoubleSide;
+  const mat=this.materials.water.clone();mat.transparent=false;mat.opacity=1;mat.side=THREE.FrontSide;mat.roughness=.24;mat.metalness=.16;
   const configs=[{x:this.map.size.width/2-.12,z:0,w:.6,d:this.map.size.depth*.98},{x:0,z:this.map.size.depth/2-.08,w:this.map.size.width*.9,d:.45}];
-  configs.forEach(c=>{const g=new THREE.PlaneGeometry(c.w,c.d,28,28);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.position.set(c.x,-.06,c.z);m.receiveShadow=true;this.root.add(m);this.water.push(m)});
-  const foam=new THREE.MeshStandardMaterial({color:0xc1e4ca,transparent:true,opacity:.22,roughness:.2});for(let i=0;i<35;i++){const x=this.rng.range(-13,13),z=this.rng.range(-8,8);if(Math.abs(x)>13||Math.abs(z)>8)continue;const f=mesh(new THREE.TorusGeometry(this.rng.range(.08,.22),.015,4,10),foam,this.root,[x,.03,z]);f.rotation.x=Math.PI/2;this.animated.push({object:f,kind:'foam',phase:this.rng.range(0,6)})}
+  for(let i=0;i<configs.length;i++){const c=configs[i],g=new THREE.PlaneGeometry(c.w,c.d,20,20);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.position.set(c.x,-.06,c.z);m.receiveShadow=false;m.castShadow=false;this.root.add(m);this.water.push(m)}
+  const foamMat=new THREE.MeshBasicMaterial({color:0xc1e4ca,transparent:true,opacity:.16,depthWrite:false});
+  const foamGeo=new THREE.TorusGeometry(.14,.012,4,9),foam=new THREE.InstancedMesh(foamGeo,foamMat,35),dummy=new THREE.Object3D();let n=0;
+  for(let i=0;i<35;i++){const x=this.rng.range(-13,13),z=this.rng.range(-8,8);dummy.position.set(x,.012,z);dummy.rotation.set(-Math.PI/2,this.rng.range(0,6),0);const scale=this.rng.range(.55,1.5);dummy.scale.set(scale,scale*.6,scale);dummy.updateMatrix();foam.setMatrixAt(n++,dummy.matrix)}
+  foam.count=n;foam.instanceMatrix.needsUpdate=true;this.groups.paths.add(foam);
  }
  buildSlots(){
   this.map.buildSlots.forEach((data,index)=>{const [x,y,z]=data.position,h=this.heightAt(x,z),group=new THREE.Group();group.position.set(x,h+.06,z);this.groups.slots.add(group);
@@ -97,8 +140,8 @@ export class DioramaWorld{
  }
  buildHeartroot(){
   const group=this.groups.heart;const y=this.heightAt(12.8,2.4);
-  const trunk=mesh(new THREE.CylinderGeometry(.38,.9,2.3,10),this.materials.bark,group,[12.8,y+1,2.4]);trunk.rotation.z=-.18;
-  for(let i=0;i<9;i++){const a=i*Math.PI*2/9,root=mesh(new THREE.CylinderGeometry(.05,.2,1.8,7),this.materials.bark,group,[12.8+Math.cos(a)*.75,y+.2,2.4+Math.sin(a)*.75]);root.rotation.z=Math.cos(a)*.8;root.rotation.x=Math.sin(a)*.8}
+  const trunk=mesh(new THREE.CylinderGeometry(.38,.9,2.3,10),this.materials.bark,group,[12.8,y+1,2.4]);trunk.rotation.z=-.18;trunk.castShadow=true;
+  for(let i=0;i<9;i++){const a=i*Math.PI*2/9,root=mesh(new THREE.CylinderGeometry(.05,.2,1.8,7),this.materials.bark,group,[12.8+Math.cos(a)*.75,y+.2,2.4+Math.sin(a)*.75]);root.rotation.z=Math.cos(a)*.8;root.rotation.x=Math.sin(a)*.8;root.castShadow=true}
   const coreMat=new THREE.MeshPhysicalMaterial({color:0x9de8ba,emissive:0x36c978,emissiveIntensity:2,roughness:.15,metalness:.1,transmission:.22,thickness:.6});
   const core=mesh(new THREE.IcosahedronGeometry(.75,2),coreMat,group,[12.8,y+2.55,2.4]);this.animated.push({object:core,kind:'heart',phase:0});
   for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(1.05+i*.22,.025,8,64),new THREE.MeshStandardMaterial({color:0xe7ce8c,emissive:0xb98740,emissiveIntensity:.8,metalness:.75,roughness:.25}));r.position.set(12.8,y+2.55,2.4);r.rotation.set(.8+i*.3,.4+i,.5);group.add(r);this.animated.push({object:r,kind:'orbit',speed:.25+i*.12,phase:i})}
@@ -151,7 +194,7 @@ export class DioramaWorld{
    }
   }
   trunks.count=trunkIndex;branches.count=branchIndex;crowns.count=crownIndex;
-  for(const inst of [trunks,branches,crowns]){inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;inst.castShadow=true;inst.receiveShadow=true;this.groups.decor.add(inst)}
+  for(const inst of [trunks,branches,crowns]){inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;inst.castShadow=kind==='rock';inst.receiveShadow=false;this.groups.decor.add(inst)}
  }
  makeTree(x,z,s){
   const y=this.heightAt(x,z),tree=new THREE.Group();tree.position.set(x,y,z);tree.scale.setScalar(s);this.groups.decor.add(tree);
@@ -172,13 +215,27 @@ export class DioramaWorld{
   inst.count=i;inst.instanceMatrix.needsUpdate=true;inst.castShadow=kind==='rock';inst.receiveShadow=true;this.groups.decor.add(inst)
  }
  buildLanterns(){
-  for(let i=0;i<(this.map.decor.lanterns||8);i++){const x=this.rng.range(-13,13),z=this.rng.range(-8,8);if(!this.nearAnyPath(x,z,1.2))continue;const y=this.heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);this.groups.decor.add(g);mesh(new THREE.CylinderGeometry(.05,.1,1.15,7),this.materials.bark,g,[0,.57,0]);const orb=mesh(new THREE.IcosahedronGeometry(.16,1),this.glowMaterial(0xffdfa0,0xe6a84e),g,[0,1.3,0]);const l=new THREE.PointLight(0xffca79,2.4,4);l.position.copy(orb.position);g.add(l);this.lights.push(l)}
+  for(let i=0;i<(this.map.decor.lanterns||8);i++){const x=this.rng.range(-13,13),z=this.rng.range(-8,8);if(!this.nearAnyPath(x,z,1.2))continue;const y=this.heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);this.groups.decor.add(g);mesh(new THREE.CylinderGeometry(.05,.1,1.15,7),this.materials.bark,g,[0,.57,0]);const orb=mesh(new THREE.IcosahedronGeometry(.16,1),this.glowMaterial(0xffdfa0,0xe6a84e),g,[0,1.3,0]);if(this.lights.length<(this.q.maxDynamicLights||2)){const l=new THREE.PointLight(0xffca79,1.45,3);l.position.copy(orb.position);g.add(l);this.lights.push(l)}}
  }
  buildLightShafts(){
-  for(let i=0;i<7;i++){let x=this.rng.range(-12,12),z=this.rng.range(-7,7);const beam=new THREE.Mesh(new THREE.CylinderGeometry(.45,1.15,10,12,1,true),new THREE.MeshBasicMaterial({color:0xe4e9ba,transparent:true,opacity:.055,depthWrite:false,side:THREE.DoubleSide}));beam.position.set(x,5,z);this.groups.decor.add(beam);this.animated.push({object:beam,kind:'beam',phase:this.rng.range(0,6)})}
+  const count=this.q.lightShaftCount||3,geo=new THREE.CylinderGeometry(.38,.95,10,9,1,true);
+  const mat=new THREE.MeshBasicMaterial({color:0xe4e9ba,transparent:true,opacity:.045,depthWrite:false,side:THREE.DoubleSide});
+  const shafts=new THREE.InstancedMesh(geo,mat,count),dummy=new THREE.Object3D();
+  for(let i=0;i<count;i++){const x=this.rng.range(-12,12),z=this.rng.range(-7,7);dummy.position.set(x,5,z);dummy.rotation.set(this.rng.range(-.08,.08),this.rng.range(0,6),this.rng.range(-.08,.08));dummy.scale.setScalar(this.rng.range(.75,1.3));dummy.updateMatrix();shafts.setMatrixAt(i,dummy.matrix)}
+  shafts.instanceMatrix.needsUpdate=true;shafts.castShadow=false;this.groups.decor.add(shafts);this.animated.push({object:shafts,kind:'beam',phase:0});
  }
- update(dt,time){const wind=this.materials.leaves.userData.windShader;if(wind)wind.uniforms.uVeilWind.value=time*.001;this.animated.forEach(a=>{if(a.kind==='sway')a.object.rotation.z=a.base+Math.sin(time*.0007+a.phase)*.055;if(a.kind==='canopy')a.object.rotation.z=Math.sin(time*.00045+a.phase)*.025;if(a.kind==='heart')a.object.scale.setScalar(1+Math.sin(time*.002)*.045);if(a.kind==='orbit'){a.object.rotation.y+=dt*a.speed;a.object.rotation.x+=dt*a.speed*.3}if(a.kind==='foam')a.object.scale.setScalar(.8+Math.sin(time*.002+a.phase)*.2);if(a.kind==='beam')a.object.material.opacity=.035+Math.sin(time*.0005+a.phase)*.02;if(a.kind==='beacon')a.object.rotation.y+=dt*.7});
-  this.water.forEach((m,i)=>{m.material.normalMap.offset.x=(time*.000025)*(i?1:-1);m.position.y=-.065+Math.sin(time*.001+i)*.025});
+ update(dt,time){
+  const wind=this.materials.leaves.userData.windShader;if(wind)wind.uniforms.uVeilWind.value=time*.001;
+  for(let i=0;i<this.animated.length;i++){const a=this.animated[i],o=a.object;
+   if(a.kind==='sway')o.rotation.z=a.base+Math.sin(time*.0007+a.phase)*.055;
+   else if(a.kind==='canopy')o.rotation.z=Math.sin(time*.00045+a.phase)*.025;
+   else if(a.kind==='heart')o.scale.setScalar(1+Math.sin(time*.002)*.045);
+   else if(a.kind==='orbit'){o.rotation.y+=dt*a.speed;o.rotation.x+=dt*a.speed*.3}
+   else if(a.kind==='beam')o.material.opacity=.03+Math.sin(time*.0005+a.phase)*.012;
+   else if(a.kind==='beacon')o.rotation.y+=dt*.7;
+  }
+  for(let i=0;i<this.water.length;i++){const m=this.water[i];if(m.material.normalMap)m.material.normalMap.offset.x=(time*.000018)*(i?1:-1);m.position.y=-.06+Math.sin(time*.001+i)*.018}
+  if(this.openWater){if(this.openWater.material.normalMap)this.openWater.material.normalMap.offset.x=time*.000009;this.openWater.position.y=-4.35+Math.sin(time*.00045)*.018}
  }
  dispose(){this.scene.remove(this.root);this.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}
 }

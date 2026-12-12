@@ -79,7 +79,8 @@
     "drsDownFrames": 75,
     "drsUpFrames": 210,
     "maxDamageNumbers": 48,
-    "maxEnemyHealthBars": 256
+    "maxEnemyHealthBars": 256,
+    "maxProjectiles": 256
   },
   "audio": {
     "master": 0.7,

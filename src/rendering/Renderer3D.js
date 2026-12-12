@@ -60,7 +60,8 @@ export class Renderer3D{
   panel.textContent='FANTASY VEIL · PERFORMANCE\nWaiting for frame samples…';this.root.appendChild(panel);this.profilerPanel=panel;
  }
  setProfilerVisible(value){this.profilerPanel.hidden=!value;this.profileVisible=!!value;this.onProfilerToggle?.(!!value)}
- setTextureStatsSource(source){this.textureStatsSource=source}\n recordSimulationCPU(milliseconds){this.simulationCpuPending+=Math.max(0,milliseconds||0)}
+ setTextureStatsSource(source){this.textureStatsSource=source}
+ recordSimulationCPU(milliseconds){this.simulationCpuPending+=Math.max(0,milliseconds||0)}
  setGameStats(session){
   this.gameStats.enemies=session?.enemies.length||0;this.gameStats.towers=session?.towers.length||0;
   this.gameStats.projectiles=session?.projectiles.length||0;this.gameStats.effects=session?.effects.length||0;

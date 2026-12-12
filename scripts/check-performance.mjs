@@ -35,7 +35,8 @@ const camera = read('src/rendering/CameraController.js');
 assert(camera.includes('worldPointAt'), 'Camera pan must be ground-plane unprojected');
 assert(camera.includes('minZoom') && camera.includes('maxZoom'), 'Camera zoom must be bounded');
 assert(camera.includes('minPitch') && camera.includes('maxPitch'), 'Camera pitch must be bounded');
-assert(camera.includes('edgeMarginX') && camera.includes('edgeMarginZ'), 'Camera pan must be clamped to map bounds');
+assert(camera.includes('targetLimits.minX') && camera.includes('targetLimits.maxX') && camera.includes('targetLimits.minZ') && camera.includes('targetLimits.maxZ'), 'Camera pan must be clamped using projected world bounds');
+assert(camera.includes('corner.x<this.bounds.minX') && camera.includes('corner.z<this.bounds.minZ'), 'Camera limits must validate all visible corners');
 
 const enemies = read('src/rendering/EnemyFactory.js');
 assert(enemies.includes('makeBatch(this.healthGeometry,this.healthBackMaterial') && enemies.includes('makeBatch(this.healthGeometry,this.healthFillMaterial'), 'Enemy health bars must be instanced');

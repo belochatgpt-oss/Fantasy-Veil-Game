@@ -1,5 +1,5 @@
 {
-  "version": "0.40.0",
+  "version": "0.41.0",
   "design": { "worldWidth": 30, "worldDepth": 19, "baseResolution": [1920, 864], "cameraPitchDegrees": 51, "cameraYawDegrees": -8, "cameraFov": 34 },
   "quality": {
     "Ultra": { "pixelRatioCap": 3, "shadowMapSize": 4096, "terrainSegments": 112, "foliageDensity": 1.7, "bloom": 1.25, "ssao": true, "dprScale": 1, "maxLights": 10 },

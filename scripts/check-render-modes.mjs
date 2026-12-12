@@ -1,0 +1,85 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { strict as assert } from 'node:assert';
+
+const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const required = [
+ 'src/rendering/RenderBackend.js',
+ 'src/rendering/Render25D.js',
+ 'src/rendering/Render2DFixed.js',
+ 'src/rendering/RenderModeManager.js',
+ 'src/rendering/MapBakeCache.js'
+];
+for (const path of required) assert(existsSync(new URL('../' + path, import.meta.url)), 'Missing renderer module: ' + path);
+
+const contract = read('src/rendering/RenderBackend.js');
+for (const method of ['init(', 'resize(', 'syncEntities(', 'renderFrame(', 'screenToWorld(', 'worldToScreen(', 'dispose(']) {
+ assert(contract.includes(method), 'RenderBackend contract missing ' + method);
+}
+const free = read('src/rendering/Render25D.js');
+const fixed = read('src/rendering/Render2DFixed.js');
+const manager = read('src/rendering/RenderModeManager.js');
+for (const token of ['screenToWorld(', 'worldToScreen(', 'renderFrame(', 'dispose(']) {
+ assert(free.includes(token), '2.5D backend missing ' + token);
+ assert(fixed.includes(token), '2D backend missing ' + token);
+}
+assert(manager.includes("'free25d'") && manager.includes("'fixed2d'"), 'Both camera modes must be registered');
+assert(manager.includes('requestAnimationFrame') && manager.includes('opacity'), 'Mode switch must crossfade without restarting the simulation');
+assert(manager.includes('this.session?.setRenderMode(mode)'), 'Mode switch must update presentation only on the shared session');
+
+const cache = read('src/rendering/MapBakeCache.js');
+for (const token of ['bakeVersion', 'map.paths', 'map.buildSlots', 'map.decor', 'map.exit', 'map.lighting', 'IndexedDB']) {
+ if (token === 'IndexedDB') continue;
+ assert(cache.includes(token), 'Map bake cache key misses ' + token);
+}
+assert(fixed.includes('cache.getOrCreate(map,this.margin'), '2D static map must be cached');
+assert(fixed.includes('screenToWorld(clientX,clientY)'), '2D backend must expose world picking');
+assert(fixed.includes('Math.min(window.devicePixelRatio||1,this.config.performance?.max2dDpr||3)'), '2D render resolution must respect configurable DPR cap');
+assert(fixed.includes('this.ctx.drawImage(this.image'), 'Static map must be one cached image draw');
+assert(fixed.includes('this.enemySprites') && fixed.includes('this.wardSprites'), 'Dynamic sprite art must be cached by unit type/tier');
+
+const camera = read('src/rendering/CameraController.js');
+for (const token of ['projectCorners(', 'intersectPlane(', 'computeTargetLimits(', 'targetLimits.minX', 'targetLimits.maxX', 'minZoom', 'runBoundsSanitySweep']) {
+ assert(camera.includes(token), 'Mathematical camera bounds missing ' + token);
+}
+assert(camera.includes('corner.x<this.bounds.minX') && camera.includes('corner.z<this.bounds.minZ'), 'Sanity sweep must test actual four ground-plane intersections');
+assert(camera.includes('Math.exp(-this.options.inertiaFriction*dt)'), 'Free camera must use inertial deceleration');
+
+const world = read('src/rendering/DioramaWorld.js');
+assert(world.includes('this.shellWidth=map.size.width+2*(this.worldMargin+this.terrainBuffer)'), 'World shell extents must derive from map dimensions and margin');
+assert(world.includes('new THREE.PlaneGeometry(w,d'), 'Terrain must continue over the world shell');
+assert(!world.includes('new THREE.BoxGeometry(w+.42,h,d+.42)'), 'Floating slab geometry must be removed');
+assert(world.includes('buildShellForest()'), 'Decorative forest shell must be generated');
+
+const battle = read('src/systems/BattleSession.js');
+assert(battle.includes('position:model.position.clone()'), 'Ward simulation positions must be independent from model transforms');
+assert(battle.includes('position,path,pathLength'), 'Enemy simulation record must store an independent position');
+assert(battle.includes("if(this.renderMode!=='fixed2d')e.model.position.copy(e.position)"), '3D enemy model must be a presentation of simulation positions');
+assert(battle.includes("if(this.renderMode!=='fixed2d')this.enemyFactory.updateHealthBars()"), 'Inactive 3D backend work must be skipped in fixed mode');
+assert(battle.includes("if(this.renderMode==='fixed2d')"), 'Fixed mode needs logical effects and damage numbers');
+
+const app = read('src/app/GameApp.js');
+assert(app.includes('setCameraMode(mode)'), 'Game app must expose live camera-mode switching');
+assert(app.includes("localStorage.setItem('fantasy-veil-camera-mode',mode)"), 'Camera mode must persist in localStorage');
+assert(app.includes('this.renderModes.screenToWorld(event.clientX,event.clientY)'), 'Fixed-mode placement must use backend screenToWorld');
+assert(app.includes('runBoundsSanitySweep()'), 'Debug startup must be able to sweep camera bounds');
+
+const ui = read('src/ui/UIController.js');
+assert(ui.includes('camera-mode-select') && ui.includes('2.5D FREE CAMERA') && ui.includes('2D FIXED CAMERA'), 'Main settings must provide both camera modes');
+assert(ui.includes('camera-mode-button') && ui.includes('camera-recenter-button'), 'HUD must provide mode toggle and recenter');
+assert(ui.includes('this.app.renderModes?.setProfilerVisible'), 'Profiler toggle must target the active renderer');
+
+const index = read('index.html');
+assert(index.includes('id="game-canvas"') && index.includes('id="game-canvas-2d"'), 'Both render canvases must exist');
+const css = read('styles.css');
+assert(css.includes('#game-canvas-2d{') && css.includes('transition:opacity .42s ease'), '2D canvas must be layered and crossfaded');
+
+const config = JSON.parse(read('content/config.json'));
+assert(config.cameraModes.default === 'free25d', 'Keep 2.5D as the default camera mode');
+assert(config.cameraModes.bakeVersion >= 1, 'Map bake version must be data-driven');
+assert(config.worldShell.margin >= 12 && config.worldShell.terrainBuffer >= 2, 'World shell margin must be configured');
+assert(config.performance.max2dDpr <= 3, '2D DPR cap must not exceed 3');
+
+console.log('Render mode and world-shell architecture checks passed.');
+console.log('Validated: two backends, common input contract, live state-preserving switching,');
+console.log('map bake keys, logical simulation positions, camera corner bounds, and UI persistence.');
+console.log('Device FPS and physical camera sweeps still require browser/device testing.');

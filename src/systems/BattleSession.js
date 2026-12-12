@@ -71,7 +71,7 @@ export class BattleSession{
  spawnEnemy(def,wave,pathId=null){
   const candidates=this.world.pathCurves.filter(p=>p.lane===(def.lane==='air'?'air':'ground'));const path=candidates.find(p=>p.id===pathId)||this.rng.pick(candidates.length?candidates:this.world.pathCurves);
   const difficulty=1+(wave-1)*this.config.difficulty.enemyHealthPerWave;
-  const model=this.enemyFactory.create(def,def.id==='boss'?1.12:1);const start=path.curve.getPointAt(0);model.position.copy(start);model.position.y+=def.lane==='air'?2.0:.25;this.world.scene.add(model);
+  const model=this.enemyFactory.create(def,def.id==='boss'?1.12:1);const start=path.curve.getPointAt(0);model.position.copy(start);model.position.y+=.08;this.world.scene.add(model);
   const enemy={id:Math.random().toString(36).slice(2),def,model,path,progress:0,hp:def.health*difficulty,maxHp:def.health*difficulty,speed:(def.speed||1)*this.config.difficulty.enemySpeedPerWave*0+2.0*(def.speed||1)*(1+(wave-1)*this.config.difficulty.enemySpeedPerWave),air:def.lane==='air',statuses:new Map(),dead:false,reached:false,position:model.position,supportTimer:4,phase:1};
   this.enemies.push(enemy);this.events.emit('onEnemySpawned',{enemyId:def.id,enemy,wave});return enemy;
  }
@@ -122,7 +122,7 @@ export class BattleSession{
    if(e.def.behaviors.includes('heals')){e.supportTimer-=dt;if(e.supportTimer<=0){e.supportTimer=4;for(const other of this.enemies)if(other!==e&&other.position.distanceTo(e.position)<3&&!other.dead)other.hp=Math.min(other.maxHp,other.hp+16)}}
    if(e.def.behaviors.includes('shields')){e.supportTimer-=dt;if(e.supportTimer<=0){e.supportTimer=5;for(const other of this.enemies)if(other!==e&&other.position.distanceTo(e.position)<2.5)this.status.apply(other,'shield')}}
    const slow=this.status.multiplier(e),stunned=this.status.prevented(e);if(!stunned)e.progress=Math.min(1,e.progress+(e.speed*slow*dt)/Math.max(1,e.path.curve.getLength()));
-   const point=e.path.curve.getPointAt(e.progress);e.model.position.copy(point);e.model.position.y+=e.air?1.9:.08;e.model.visible=!e.def.behaviors.includes('stealth')||this.isRevealed(e);e.position=e.model.position;
+   const point=e.path.curve.getPointAt(e.progress);e.model.position.copy(point);e.model.position.y+=.08;e.model.visible=!e.def.behaviors.includes('stealth')||this.isRevealed(e);e.position=e.model.position;
    if(e.def.behaviors.includes('bossPhases')&&e.hp<e.maxHp*.5&&e.phase===1){e.phase=2;e.speed*=1.28;this.events.emit('onBossPhase',{phase:2,enemy:e});this.effect(e.position,0xe7c785,3)}
    this.enemyFactory.setHealth(e.model,e.hp/e.maxHp);this.enemyFactory.update(e.model,dt,time,true);
    if(e.progress>=.999){e.reached=true;e.dead=true;this.heart=Math.max(0,this.heart-(e.def.id==='boss'?6:e.def.id==='miniBoss'?3:1));this.enemyFactory.dispose(e.model);this.enemies=this.enemies.filter(x=>x!==e);this.waves.onEnemyRemoved();this.effect(point,0xdd8b78,1.5);this.events.emit('onHeartrootDamaged',{amount:e.def.id==='boss'?6:e.def.id==='miniBoss'?3:1,heart:this.heart});if(this.heart<=0)this.finish(false)}

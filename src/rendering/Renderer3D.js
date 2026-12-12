@@ -13,7 +13,7 @@ const FinishPass={
 };
 export class Renderer3D{
  constructor(root,canvas,quality='Ultra'){
-  this.root=root;this.canvas=canvas;this.qualityName=quality;this.qualities=null;this.onQualityFallback=null;this.lowFpsTime=0;this.fps=60;this.frames=0;this.frameClock=0;
+  this.root=root;this.canvas=canvas;this.qualityName=quality;this.qualities=null;this.dprScale=1;this.onQualityFallback=null;this.lowFpsTime=0;this.fps=60;this.frames=0;this.frameClock=0;
   this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance',stencil:false,depth:true});
   this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.14;
   this.scene=new THREE.Scene();this.scene.background=new THREE.Color('#9cb99d');this.scene.fog=new THREE.FogExp2('#a8bca0',.014);
@@ -34,14 +34,14 @@ export class Renderer3D{
  }
  applyQuality(name){
   const presets=this.qualities||{Ultra:{pixelRatioCap:3,shadowMapSize:4096,ssao:true,bloom:1.35,dprScale:1},High:{pixelRatioCap:2.25,shadowMapSize:2048,ssao:true,bloom:1,dprScale:.86},Medium:{pixelRatioCap:1.5,shadowMapSize:1024,ssao:false,bloom:.65,dprScale:.72}};
-  const q=presets[name]||presets.Ultra;this.qualityName=name;
-  this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,q.pixelRatioCap)*q.dprScale);this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.sun.shadow.mapSize.set(q.shadowMapSize,q.shadowMapSize);this.ssao.enabled=!!q.ssao;this.bloom.strength=q.bloom;this.renderer.shadowMap.needsUpdate=true;
+  const q=presets[name]||presets.Ultra;this.qualityName=name;this.dprScale=q.dprScale||1;
+  this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,q.pixelRatioCap)*this.dprScale);this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.sun.shadow.mapSize.set(q.shadowMapSize,q.shadowMapSize);this.ssao.enabled=!!q.ssao;this.bloom.strength=q.bloom;this.renderer.shadowMap.needsUpdate=true;
   this.resize();
  }
  setPresets(quality){this.qualities=quality}
  resize(){
   const w=Math.max(1,this.root.clientWidth),h=Math.max(1,this.root.clientHeight),aspect=w/h;
-  this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,({Ultra:3,High:2.25,Medium:1.5}[this.qualityName]||3)));
+  this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,({Ultra:3,High:2.25,Medium:1.5}[this.qualityName]||3))*this.dprScale);
   this.renderer.setSize(w,h,false);this.composer.setSize(w,h);
   const halfH=Math.max(9.8,15.7/aspect);this.camera.left=-halfH*aspect;this.camera.right=halfH*aspect;this.camera.top=halfH;this.camera.bottom=-halfH;this.camera.updateProjectionMatrix();
   this.sun.shadow.camera.updateProjectionMatrix();
@@ -50,7 +50,7 @@ export class Renderer3D{
   const el=this.canvas;let pointers=new Map(),startPinch=0,startZoom=1;
   el.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1){this.drag={x:e.clientX,y:e.clientY,target:this.target.clone(),moved:false};el.setPointerCapture?.(e.pointerId)}else if(pointers.size===2){const p=[...pointers.values()];startPinch=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);startZoom=this.camera.zoom;this.drag=null}});
   el.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const p=[...pointers.values()],d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(startPinch>0)this.camera.zoom=THREE.MathUtils.clamp(startZoom*d/startPinch,.72,1.65);this.camera.updateProjectionMatrix();return}if(this.drag){const dx=e.clientX-this.drag.x,dy=e.clientY-this.drag.y;if(Math.hypot(dx,dy)>5)this.drag.moved=true;if(this.drag.moved){const scale=(this.camera.top-this.camera.bottom)/this.root.clientHeight/this.camera.zoom;const right=new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld,0),forward=new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld,2);this.target.addScaledVector(right,-dx*scale);this.target.addScaledVector(forward,dy*scale);this.target.x=THREE.MathUtils.clamp(this.target.x,-5,5);this.target.z=THREE.MathUtils.clamp(this.target.z,-3,3);this.updateCamera()}}});
-  const release=e=>{pointers.delete(e.pointerId);if(pointers.size<2)startPinch=0;this.drag=null};el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('wheel',e=>{this.camera.zoom=THREE.MathUtils.clamp(this.camera.zoom*Math.exp(-e.deltaY*.001),.72,1.65);this.camera.updateProjectionMatrix();},{passive:true});
+  const release=e=>{this.lastGestureMoved=!!this.drag?.moved;pointers.delete(e.pointerId);if(pointers.size<2)startPinch=0;this.drag=null};el.addEventListener('pointerup',release);el.addEventListener('pointercancel',release);el.addEventListener('wheel',e=>{this.camera.zoom=THREE.MathUtils.clamp(this.camera.zoom*Math.exp(-e.deltaY*.001),.72,1.65);this.camera.updateProjectionMatrix();},{passive:true});
  }
  updateCamera(){this.camera.position.set(this.target.x+19,this.target.y+34,this.target.z+24);this.camera.lookAt(this.target)}
  pointerNDC(event){const rect=this.canvas.getBoundingClientRect();this.pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);this.raycaster.setFromCamera(this.pointer,this.camera)}

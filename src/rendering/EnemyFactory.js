@@ -20,11 +20,11 @@ export class EnemyFactory{
  }
  create(def,scale=1){
   let pool=this.pools.get(def.id);
-  if(!pool){pool=new ObjectPool(()=>this.buildModel(def,1),(group,data)=>{group.visible=true;group.scale.setScalar(data.scale||1);group.userData.elapsed=0;group.userData.healthRatio=1},8);this.pools.set(def.id,pool)}
+  if(!pool){pool=new ObjectPool(()=>this.buildModel(def,1),(group,data)=>{group.visible=true;group.scale.setScalar(data.scale||1);group.userData.elapsed=0;group.userData.healthRatio=1;group.userData.healthColorBand=-1},8);this.pools.set(def.id,pool)}
   const group=pool.acquire({scale});this.active.push(group);return group;
  }
  buildModel(def,scale=1){
-  const g=new THREE.Group();g.userData={kind:'enemy',enemyId:def.id,elapsed:0,def,healthRatio:1};
+  const g=new THREE.Group();g.userData={kind:'enemy',enemyId:def.id,elapsed:0,def,healthRatio:1,healthColorBand:-1};
   const c=def.id==='brute'||def.id==='miniBoss'||def.id==='boss'?0x71658b:def.id==='flyer'?0x8cc7c0:def.id==='healer'?0xc9d4c5:def.id==='shielder'?0x728795:def.id==='veiled'?0x4c3d68:0x8e75b7;
   const skin=this.tx.material(def.id==='veiled'||def.id==='boss'?'crystal':'leaves',{color:c,roughness:.5,metalness:.12,clearcoat:.4,emissive:def.id==='veiled'?0x3b2b69:0x17112b,emissiveIntensity:.45});
   const size=def.id==='boss'?1.6:def.id==='miniBoss'?1.3:def.id==='brute'?1.15:def.id==='swarmer'?.55:1;
@@ -44,17 +44,21 @@ export class EnemyFactory{
  updateHealthBars(){
   const count=Math.min(this.active.length,256),camera=this.camera,dummy=this.healthDummy;
   this.healthRight.set(1,0,0).applyQuaternion(camera.quaternion);
+  let colorDirty=false;
   for(let i=0;i<count;i++){
    const group=this.active[i],u=group.userData,ratio=u.healthRatio??1;
    dummy.position.copy(group.position);dummy.position.y+=u.healthOffset*(group.scale.y||1)+.08;
-   dummy.quaternion.copy(camera.quaternion);dummy.scale.set(1.2,.15,1);dummy.updateMatrix();this.healthBack.setMatrixAt(i,dummy.matrix);
+   dummy.quaternion.copy(camera.quaternion);dummy.scale.set(group.visible?1.2:.0001,group.visible?.15:.0001,1);dummy.updateMatrix();this.healthBack.setMatrixAt(i,dummy.matrix);
    dummy.position.addScaledVector(this.healthRight,(ratio-1)*.6);
-   dummy.scale.x=1.14*Math.max(.001,ratio);dummy.updateMatrix();this.healthFill.setMatrixAt(i,dummy.matrix);
-   if(ratio>.55)this.healthColor.setHex(0x8fdfa0);else if(ratio>.25)this.healthColor.setHex(0xe7c87e);else this.healthColor.setHex(0xdd8b78);
-   this.healthFill.setColorAt(i,this.healthColor);
+   dummy.scale.x=group.visible?1.14*Math.max(.001,ratio):.0001;dummy.updateMatrix();this.healthFill.setMatrixAt(i,dummy.matrix);
+   const band=ratio>.55?2:ratio>.25?1:0;
+   if(band!==u.healthColorBand){
+    if(band===2)this.healthColor.setHex(0x8fdfa0);else if(band===1)this.healthColor.setHex(0xe7c87e);else this.healthColor.setHex(0xdd8b78);
+    this.healthFill.setColorAt(i,this.healthColor);u.healthColorBand=band;colorDirty=true;
+   }
   }
   this.healthBack.count=count;this.healthFill.count=count;
-  if(count){this.healthBack.instanceMatrix.needsUpdate=true;this.healthFill.instanceMatrix.needsUpdate=true;if(this.healthFill.instanceColor)this.healthFill.instanceColor.needsUpdate=true}
+  if(count){this.healthBack.instanceMatrix.needsUpdate=true;this.healthFill.instanceMatrix.needsUpdate=true;if(colorDirty&&this.healthFill.instanceColor)this.healthFill.instanceColor.needsUpdate=true}
  }
  update(group,dt,time,walking=true){
   const u=group.userData;u.elapsed+=dt;const bob=Math.sin(time*.008+group.id)*.045;u.core.position.y=.72+bob;

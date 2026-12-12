@@ -1,30 +1,311 @@
 {
-  "id":"veiled-grove","name":"The Veilbound Grove","chapter":1,"subtitle":"Whispers of the Grove","lore":"The ancient sanctuary floats above the quiet green deep. Beneath its roots, old rivers still remember the first light.","size":{"width":30,"depth":19,"height":3.4},"terrain":{"preset":"emerald-highlands","heightAmplitude":0.85,"cliffLayers":["#3d5744","#594936","#34483c"],"waterEdges":["east","south"]},
-  "camera":{"pitch":51,"yaw":-8,"target":[0,0,0],"zoom":1},
-  "lighting":{"sky":"#9fc6a4","fog":"#9db69a","sun":"#ffe0a0","sunIntensity":3.2,"ambient":"#b9d4bf","ambientIntensity":1.65},
-  "paths":[
-    {"id":"north-route","lane":"ground","points":[[-16,0],[-10,0],[-6,-4],[-2,-4],[2,0],[7,0],[11,3],[16,3]]},
-    {"id":"south-route","lane":"ground","points":[[-16,-3],[-10,-3],[-6,2],[-2,2],[2,0],[7,0],[11,3],[16,3]]},
-    {"id":"sky-lane","lane":"air","points":[[-16,5],[-8,7],[0,6],[8,7],[16,3]]}
+  "id": "veiled-grove",
+  "name": "The Veilbound Grove",
+  "chapter": 1,
+  "subtitle": "Whispers of the Grove",
+  "lore": "The ancient sanctuary floats above the quiet green deep. Beneath its roots, old rivers still remember the first light.",
+  "size": {
+    "width": 40,
+    "depth": 26,
+    "height": 3.4
+  },
+  "terrain": {
+    "preset": "emerald-highlands",
+    "heightAmplitude": 0.85,
+    "cliffLayers": [
+      "#3d5744",
+      "#594936",
+      "#34483c"
+    ],
+    "waterEdges": [
+      "east",
+      "south"
+    ]
+  },
+  "camera": {
+    "pitch": 51,
+    "yaw": -8,
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "zoom": 1
+  },
+  "lighting": {
+    "sky": "#9fc6a4",
+    "fog": "#9db69a",
+    "sun": "#ffe0a0",
+    "sunIntensity": 3.2,
+    "ambient": "#b9d4bf",
+    "ambientIntensity": 1.65
+  },
+  "paths": [
+    {
+      "id": "north-route",
+      "lane": "ground",
+      "points": [
+        [
+          -19,
+          0
+        ],
+        [
+          -10,
+          0
+        ],
+        [
+          -6,
+          -4
+        ],
+        [
+          -2,
+          -4
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          11,
+          3
+        ],
+        [
+          19,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "south-route",
+      "lane": "ground",
+      "points": [
+        [
+          -19,
+          -3
+        ],
+        [
+          -10,
+          -3
+        ],
+        [
+          -6,
+          2
+        ],
+        [
+          -2,
+          2
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          7,
+          0
+        ],
+        [
+          11,
+          3
+        ],
+        [
+          19,
+          3
+        ]
+      ]
+    },
+    {
+      "id": "sky-lane",
+      "lane": "air",
+      "points": [
+        [
+          -19,
+          5
+        ],
+        [
+          -8,
+          7
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          8,
+          7
+        ],
+        [
+          19,
+          3
+        ]
+      ]
+    }
   ],
-  "buildSlots":[
-    {"id":"root-01","position":[-10,0,3.1],"bonus":"high-ground","bonusValue":0.18},
-    {"id":"root-02","position":[-7,0,-6.1],"bonus":"sacred-stone","bonusValue":0.15},
-    {"id":"root-03","position":[-3,0,5.6],"bonus":"high-ground","bonusValue":0.18},
-    {"id":"root-04","position":[1,0,-6],"bonus":"sacred-stone","bonusValue":0.15},
-    {"id":"root-05","position":[5,0,5.5],"bonus":"high-ground","bonusValue":0.18},
-    {"id":"root-06","position":[8,0,-5.2],"bonus":"sacred-stone","bonusValue":0.15},
-    {"id":"root-07","position":[12,0,0],"bonus":"high-ground","bonusValue":0.18}
+  "buildSlots": [
+    {
+      "id": "root-01",
+      "position": [
+        -10,
+        0,
+        3.1
+      ],
+      "bonus": "high-ground",
+      "bonusValue": 0.18
+    },
+    {
+      "id": "root-02",
+      "position": [
+        -7,
+        0,
+        -6.1
+      ],
+      "bonus": "sacred-stone",
+      "bonusValue": 0.15
+    },
+    {
+      "id": "root-03",
+      "position": [
+        -3,
+        0,
+        5.6
+      ],
+      "bonus": "high-ground",
+      "bonusValue": 0.18
+    },
+    {
+      "id": "root-04",
+      "position": [
+        1,
+        0,
+        -6
+      ],
+      "bonus": "sacred-stone",
+      "bonusValue": 0.15
+    },
+    {
+      "id": "root-05",
+      "position": [
+        5,
+        0,
+        5.5
+      ],
+      "bonus": "high-ground",
+      "bonusValue": 0.18
+    },
+    {
+      "id": "root-06",
+      "position": [
+        8,
+        0,
+        -5.2
+      ],
+      "bonus": "sacred-stone",
+      "bonusValue": 0.15
+    },
+    {
+      "id": "root-07",
+      "position": [
+        12,
+        0,
+        0
+      ],
+      "bonus": "high-ground",
+      "bonusValue": 0.18
+    }
   ],
-  "decor":{"trees":58,"rocks":80,"ferns":90,"mushrooms":36,"flowers":180,"ruins":7,"lanterns":10,"runestones":9,"bridgeCount":1},
-  "spawn":{"north-route":"west","south-route":"west","sky-lane":"west"},
-  "exit":{"position":[16,0,3]},
-  "waves":[
-    {"groups":[{"enemy":"wisp","count":8,"interval":1.15}]},
-    {"groups":[{"enemy":"wisp","count":8,"interval":1.0},{"enemy":"swarmer","count":8,"interval":1.3}]},
-    {"groups":[{"enemy":"runner","count":7,"interval":1.0},{"enemy":"wisp","count":7,"interval":1.25}]},
-    {"groups":[{"enemy":"brute","count":3,"interval":2.8},{"enemy":"swarmer","count":12,"interval":0.65}]},
-    {"groups":[{"enemy":"boss","count":1,"interval":1},{"enemy":"wisp","count":12,"interval":0.8}]}
+  "decor": {
+    "trees": 78,
+    "rocks": 110,
+    "ferns": 120,
+    "mushrooms": 48,
+    "flowers": 230,
+    "ruins": 9,
+    "lanterns": 14,
+    "runestones": 12,
+    "bridgeCount": 1
+  },
+  "spawn": {
+    "north-route": "west",
+    "south-route": "west",
+    "sky-lane": "west"
+  },
+  "exit": {
+    "position": [
+      19,
+      0,
+      3
+    ]
+  },
+  "waves": [
+    {
+      "groups": [
+        {
+          "enemy": "wisp",
+          "count": 8,
+          "interval": 1.15
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "enemy": "wisp",
+          "count": 8,
+          "interval": 1
+        },
+        {
+          "enemy": "swarmer",
+          "count": 8,
+          "interval": 1.3
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "enemy": "runner",
+          "count": 7,
+          "interval": 1
+        },
+        {
+          "enemy": "wisp",
+          "count": 7,
+          "interval": 1.25
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "enemy": "brute",
+          "count": 3,
+          "interval": 2.8
+        },
+        {
+          "enemy": "swarmer",
+          "count": 12,
+          "interval": 0.65
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "enemy": "boss",
+          "count": 1,
+          "interval": 1
+        },
+        {
+          "enemy": "wisp",
+          "count": 12,
+          "interval": 0.8
+        }
+      ]
+    }
   ],
-  "music":"grove-awakening","portrait":"chapter-01"
+  "music": "grove-awakening",
+  "portrait": "chapter-01"
 }

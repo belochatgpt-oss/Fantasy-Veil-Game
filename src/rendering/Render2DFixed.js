@@ -1,5 +1,6 @@
 import {RenderBackend} from './RenderBackend.js';
 import {MapBakeCache} from './MapBakeCache.js';
+import {SpriteAtlas} from './SpriteAtlas.js';
 
 const MAP_BAKE_VERSION=3;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -151,7 +152,7 @@ export class Render2DFixed extends RenderBackend{
   this.image=null;this.mapRect={x:0,y:0,width:1,height:1};this.viewWidth=1;this.viewHeight=1;this.dpr=1;
   this.worldW=1;this.worldD=1;this.frameMs=16.67;this.fps=60;this.frames=0;this.frameClock=0;this.lastTime=0;
   this.spriteCount=0;this.canvasOps=0;this.drawList=[];this.drawList.sort(this.sortEntities);
-  this.enemySprites=new Map();this.wardSprites=new Map();this.profilerVisible=false;
+  this.enemySprites=new Map();this.wardSprites=new Map();this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});this.profilerVisible=false;
   this.margin=this.config.cameraModes?.twoDFrameMargin??8;this.point={x:0,y:0};
   this.profiler=document.createElement('div');this.profiler.hidden=true;
   this.profiler.style.cssText='position:fixed;z-index:145;left:10px;top:10px;padding:9px 12px;border:1px solid #d7bd7b99;border-radius:6px;background:#06180ff0;color:#efe3c5;font:700 10px/1.55 ui-monospace,monospace;white-space:pre;pointer-events:none';
@@ -162,7 +163,8 @@ export class Render2DFixed extends RenderBackend{
   this.map=map;this.world=world;this.session=session;this.worldW=map.size.width+this.margin*2;this.worldD=map.size.depth+this.margin*2;
   const bakeVersion=this.config.cameraModes?.bakeVersion||MAP_BAKE_VERSION;
   const bake=await this.cache.getOrCreate(map,this.margin,async()=>makeMapBake(map,this.margin).canvas,bakeVersion);
-  this.image=bake.image;this.bakeKey=bake.key;this.bakeCached=bake.cached;this.resize();
+  this.image=bake.image;this.bakeKey=bake.key;this.bakeCached=bake.cached;
+  this.buildSpriteAtlas(session);this.resize();
  }
  syncEntities(session){this.session=session}
  resize(){
@@ -186,8 +188,20 @@ export class Render2DFixed extends RenderBackend{
  }
  worldToScreen(x,z,out={x:0,y:0}){return this.mapToScreen(x,z,out)}
  sortEntities(a,b){return a._fvSortY-b._fvSortY}
- enemyTexture(id){let sprite=this.enemySprites.get(id);if(!sprite){sprite=makeEnemySprite(id);this.enemySprites.set(id,sprite)}return sprite}
- wardTexture(id,tier){const key=id+':'+tier;let sprite=this.wardSprites.get(key);if(!sprite){sprite=makeWardSprite(id,tier);this.wardSprites.set(key,sprite)}return sprite}
+ buildSpriteAtlas(session){
+  const entries=[];
+  const enemies=session?.registry?.data?.enemies||{};
+  const towers=session?.registry?.data?.towers||{};
+  for(const id of Object.keys(enemies)){const image=makeEnemySprite(id);this.enemySprites.set(id,image);entries.push({key:'enemy:'+id,image})}
+  for(const id of Object.keys(towers))for(let tier=1;tier<=3;tier++){
+   const image=makeWardSprite(id,tier);this.wardSprites.set(id+':'+tier,image);entries.push({key:'ward:'+id+':'+tier,image});
+  }
+  this.spriteAtlas.build(entries);
+ }
+ drawSprite(key,x,y,width,height){
+  const frame=this.spriteAtlas.frames.get(key);if(!frame)return false;
+  this.ctx.drawImage(this.spriteAtlas.canvas,frame.x,frame.y,frame.width,frame.height,x,y,width,height);return true;
+ }
  drawBackground(time){
   const ctx=this.ctx,w=this.viewWidth,h=this.viewHeight;
   ctx.fillStyle='#0a2419';ctx.fillRect(0,0,w,h);
@@ -199,22 +213,22 @@ export class Render2DFixed extends RenderBackend{
  }
  drawWard(tower){
   const p=this.mapToScreen(tower.position.x,tower.position.z),unit=this.mapRect.width/this.worldW;
-  const size=unit*2.9*(tower.level===3?1.1:tower.level===2?1.05:1),ctx=this.ctx,sprite=this.wardTexture(tower.def.id,tower.level);
+  const size=unit*2.9*(tower.level===3?1.1:tower.level===2?1.05:1),ctx=this.ctx;
   ctx.save();ctx.fillStyle='#07150c99';ctx.beginPath();ctx.ellipse(p.x,p.y+size*.35,size*.52,size*.2,0,0,Math.PI*2);ctx.fill();
   if(tower===this.session.selectedTower){
    ctx.fillStyle='#edce8b12';ctx.beginPath();ctx.arc(p.x,p.y,size*.92,0,Math.PI*2);ctx.fill();
    ctx.strokeStyle='#f0d58b';ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.beginPath();ctx.arc(p.x,p.y,size*.92,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
   }
-  ctx.drawImage(sprite,p.x-size*.62,p.y-size*1.06,size*1.24,size*1.4);ctx.restore();this.spriteCount++;this.canvasOps+=3;
+  this.drawSprite('ward:'+tower.def.id+':'+tower.level,p.x-size*.62,p.y-size*1.06,size*1.24,size*1.4);ctx.restore();this.spriteCount++;this.canvasOps+=3;
  }
  drawEnemy(enemy,time){
   if(enemy.def.behaviors?.includes('stealth')&&!this.session.isRevealed(enemy))return;
   const p=this.mapToScreen(enemy.position.x,enemy.position.z),ctx=this.ctx,unit=this.mapRect.width/this.worldW;
-  const size=unit*(enemy.def.id==='boss'?2.9:enemy.def.id==='brute'||enemy.def.id==='miniBoss'?2.35:1.85),sprite=this.enemyTexture(enemy.def.id);
+  const size=unit*(enemy.def.id==='boss'?2.9:enemy.def.id==='brute'||enemy.def.id==='miniBoss'?2.35:1.85);
   const bob=Math.sin(time*.006+enemy.progress*17)*2;
   ctx.save();ctx.fillStyle='#07150c77';ctx.beginPath();ctx.ellipse(p.x,p.y+size*.3,size*.46,size*.16,0,0,Math.PI*2);ctx.fill();
   if(enemy.air){ctx.globalAlpha=.45;ctx.beginPath();ctx.ellipse(p.x,p.y+size*.56,size*.55,size*.2,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}
-  ctx.drawImage(sprite,p.x-size*.5,p.y-size*.72+bob,size,size);
+  this.drawSprite('enemy:'+enemy.def.id,p.x-size*.5,p.y-size*.72+bob,size,size);
   const ratio=clamp(enemy.hp/Math.max(1,enemy.maxHp),0,1),barW=size*.82,barY=p.y-size*.83+bob;
   ctx.fillStyle='#06170fee';ctx.fillRect(p.x-barW*.5,barY,barW,4);
   ctx.fillStyle=ratio>.55?'#91df9d':ratio>.25?'#e4c67e':'#e18a78';ctx.fillRect(p.x-barW*.5,barY,barW*ratio,4);
@@ -261,7 +275,7 @@ export class Render2DFixed extends RenderBackend{
    '\nFPS '+this.fps.toFixed(1)+' · FRAME '+this.frameMs.toFixed(2)+' ms'+
    '\nCPU CANVAS '+cpu.toFixed(2)+' ms'+
    '\nCANVAS OPS '+this.canvasOps+' · SPRITES '+this.spriteCount+
-   '\nATLAS '+this.enemySprites.size+' ENEMIES · '+this.wardSprites.size+' WARDS'+
+   '\nATLAS '+this.spriteAtlas.frames.size+' SPRITES · '+(this.spriteAtlas.canvas.width*this.spriteAtlas.canvas.height*4/1048576).toFixed(1)+' MB'+
    '\nMAP BAKE '+(this.bakeCached?'INDEXEDDB CACHE':'GENERATED')+
    '\nBAKE KEY '+String(this.bakeKey||'').slice(0,42);
  }
@@ -270,6 +284,6 @@ export class Render2DFixed extends RenderBackend{
  async setWorld(map,world,session){this.image?.close?.();this.image=null;return this.init(map,world,session)}
  dispose(){
   this.resizeObserver?.disconnect();this.image?.close?.();this.image=null;this.cache.dispose();
-  this.enemySprites.clear();this.wardSprites.clear();this.profiler.remove();
+  this.enemySprites.clear();this.wardSprites.clear();this.spriteAtlas.dispose();this.profiler.remove();
  }
 }

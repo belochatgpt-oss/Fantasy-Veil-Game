@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const battle = read('src/systems/BattleSession.js');
+const config = JSON.parse(read('content/config.json'));
 const updateStart = battle.indexOf(' update(dt,time){');
 const updateEnd = battle.indexOf('\n clearWave(reward,wave)', updateStart);
 assert(updateStart >= 0 && updateEnd > updateStart, 'BattleSession.update block must exist');
@@ -50,7 +51,6 @@ const loop = read('src/core/FixedLoop.js');
 assert(loop.includes("document.addEventListener('visibilitychange'"), 'Fixed loop must handle tab visibility');
 assert(loop.includes('maxCatchupSteps'), 'Fixed loop must cap catch-up work after stalls');
 
-const config = JSON.parse(read('content/config.json'));
 assert(config.performance.enableDynamicResolution === true, 'Dynamic resolution must be enabled in config');
 assert(config.quality.Ultra.shadowMapSize <= 2048, 'Ultra shadow map must be limited to 2048 in this mobile profile');
 assert(config.performance.maxDamageNumbers >= 1, 'Damage-number pool cap must be configured');

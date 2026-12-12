@@ -1,19 +1,19 @@
 # Fantasy Veil — Performance Audit & Android Benchmark Plan
 
-**Milestone:** 0.51 — Camera & Performance Overhaul  
+**Milestone:** 0.60 — Camera & Performance Overhaul  
 **Renderer:** Three.js 0.180.0 / WebGL2  
 **Target device class:** modern Android phone, landscape  
 **Important:** this document separates source-code facts from device measurements. CI cannot measure this game on the player's physical Android GPU.
 
 ## 1. Audit method and baseline caveat
 
-The pre-0.51 code was inspected at source level. It contained expensive patterns that can be counted from the implementation, but there was no controlled Android benchmark capture for that revision. Therefore the original FPS, frame time, GPU time, heap growth, and load time are **unknown**, not invented.
+The pre-0.60 code was inspected at source level. It contained expensive patterns that can be counted from the implementation, but there was no controlled Android benchmark capture for that revision. Therefore the original FPS, frame time, GPU time, heap growth, and load time are **unknown**, not invented.
 
-The rankings below are by expected impact from the code structure, not a measured profiler ranking. The 0.51 implementation adds an in-game profiler and CI source-architecture checks. A true before/after comparison still requires the same phone, same browser, same map, same wave, same quality setting, and same camera framing.
+The rankings below are by expected impact from the code structure, not a measured profiler ranking. The 0.60 implementation adds an in-game profiler and CI source-architecture checks. A true before/after comparison still requires the same phone, same browser, same map, same wave, same quality setting, and same camera framing.
 
 ## 2. Ranked bottlenecks and fixes
 
-| Rank | Pre-0.51 source finding | 0.51 change | Remaining caveat |
+| Rank | Pre-0.60 source finding | 0.60 change | Remaining caveat |
 |---:|---|---|---|
 | 1 | Every enemy had a separate core/armor/eye/wing/halo/shard/fin mesh set. Large waves multiplied draw calls by enemies × parts. | Enemy bodies are rendered through per-family core InstancedMeshes plus shared instanced eyes, armor, wings, halos, shards, fins, and two health-bar batches. Enemy simulation handles have no child meshes. | A core batch is created per encountered enemy family. The total scene still includes Wards, terrain, and VFX draws. |
 | 2 | Every enemy health bar was a Sprite with its own CanvasTexture, redrawn while taking damage. | Two InstancedMeshes draw all health-bar backgrounds and fills. Colour changes are uploaded only when a health bar crosses a health-colour band. | The current health-bar batch capacity is 256; increase the content config capacity if chapters need more simultaneous enemies. |
@@ -35,7 +35,7 @@ The rankings below are by expected impact from the code structure, not a measure
 
 ### Source-verifiable changes
 
-| Metric / subsystem | Before 0.51 | 0.51 implementation | Verification status |
+| Metric / subsystem | Before 0.60 | 0.60 implementation | Verification status |
 |---|---|---|---|
 | Ultra shadow map | 4096² = 16,777,216 texels | 2048² = 4,194,304 texels | Config/code verified |
 | SSAO resolution | Full output | Ultra 0.62 × width and height; High/Medium off | Config/code verified |
@@ -52,7 +52,7 @@ The rankings below are by expected impact from the code structure, not a measure
 
 ### Phone measurements — intentionally not fabricated
 
-| Metric | Requested goal | Before 0.51 | After 0.51 |
+| Metric | Requested goal | Before 0.60 | After 0.60 |
 |---|---:|---:|---:|
 | FPS on your phone | 60 FPS mid-range; higher refresh on capable phones | Not recorded | **Needs phone capture** |
 | Frame time | Mostly ≤16.7 ms at 60 FPS | Not recorded | **Needs phone capture** |
@@ -117,9 +117,35 @@ For Chrome remote inspection from a computer, enable Android USB debugging, conn
 - Chrome Developers, [Remote debug Android devices](https://developer.chrome.com/docs/devtools/remote-debugging/): inspect live pages and understand screencast measurement impact.
 
 
-## 0.51 — Grove Expansion & Profiler Visibility
+## 0.60 — Grove Expansion & Profiler Visibility
 
 - The performance overlay now starts hidden even when the page URL contains the former `?profile=1` diagnostic query. It is opt-in through Settings → Performance Monitor → SHOW. WebGL context-loss diagnostics remain visible because they are error messages, not the normal profiler.
 - Chapter I's authored playable diorama expands from 30 × 19 to 40 × 26 world units. Ground and air route endpoints extend to the new west/east edges, and the exit moves to the new eastern boundary.
 - Grove decor placement now derives its scatter bounds from the map dimensions, so trees, ruins, ferns, lanterns, pollen and ground details occupy the added perimeter instead of leaving it empty.
 - Armored enemies receive an additional instanced dorsal-spine silhouette detail. It is batched across enemies and does not add one draw call per spine.
+
+
+## 8. Dual camera modes (0.60)
+
+### 2.5D Free Camera
+
+The 2.5D backend continues to use the existing Three.js renderer, PBR materials, instancing, shadows, bloom/SSAO quality presets and adaptive render resolution. The world terrain now extends across a generated shell surrounding the playable zone. The camera computes a ground-plane footprint from all four viewport corners and constrains its target to the shell bounds. The optional `?cameraBoundsTest=1` startup check sweeps four aspect ratios, three pitches, three yaw positions, three zoom levels and the four legal target-rectangle corners; it tests the four actual projected screen-corner intersections.
+
+### 2D Fixed Camera
+
+The 2D backend is a dedicated Canvas2D surface, avoiding a second WebGL context. Static terrain, forest framing, roads, slots and landmarks are baked to a 3072-pixel-wide map image, stored as WebP in IndexedDB. A MaxRects-packed unit/Ward sprite atlas is also stored in IndexedDB and versioned separately from the map bake. Active enemies, Wards, projectiles, effects and damage labels are drawn from shared simulation records; the fixed renderer reports FPS, frame interval, CPU canvas time, canvas operations, sprite count and atlas memory.
+
+Canvas operation counts are **not** WebGL draw calls and should not be compared as if they were the same metric. The intended performance comparison is FPS/frame time on the same phone, same browser, same Expedition state and comparable camera framing. The requested 2–3× 2D performance improvement has not yet been device-measured.
+
+### Resource and visual trade-offs
+
+The inactive Three.js backend remains warm so the player can switch back to 2.5D immediately without loading the world again. This retains its GPU resources during 2D play. The 2D atlas currently contains procedural fallback sprites (one static view per enemy type and Ward tier). It is not yet an 8/16-direction multi-frame capture of the original 3D models. Custom registry IDs receive fallback art automatically; bespoke art needs a unit-specific sprite recipe until the ModelSpriteBaker pipeline is implemented.
+
+### Physical-device benchmark capture
+
+1. Start the same Chapter I map and same wave on the same Android phone.
+2. In 2.5D mode, select High or Ultra, open Settings → Performance Monitor, and record FPS/frame ms/CPU sim/CPU render/draw calls/triangles.
+3. Switch to 2D Fixed without restarting; use its profiler to record FPS/frame ms/CPU Canvas/canvas operations/sprites/atlas MB.
+4. Repeat during an active wave with many enemies and Wards, not only at Wave 0.
+5. Compare frame time and FPS trends; compare WebGL draw calls only within 2.5D and Canvas operations only within 2D.
+6. Repeat after several minutes to check thermal and memory behavior.

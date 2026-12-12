@@ -20,7 +20,7 @@ export class StorySystem{
  }
  next(){
   if(!this.queue.length){
-   if(this.key){this.profile.storyFlags ||= {};this.profile.storyFlags[this.key]=true;this.key=null}
+   if(this.key){this.profile.storyFlags ||= {};this.profile.storyFlags[this.key]=true;this.events.emit('onStorySceneSeen',{flag:this.key});this.key=null}
    this.current=null;this.onDialogue?.(null);return false;
   }
   this.current=this.queue.shift();this.onDialogue?.(this.current,{remaining:this.queue.length});return true;

@@ -99,7 +99,7 @@ export class GameApp{
   this.events.on('onEssenceChanged',()=>this.saveRun());
   this.events.on('onStorySceneSeen',()=>this.progression.persist());
  }
- mapList(){return [this.registry.data.grove,this.registry.data.skywater].filter(Boolean)}
+ mapList(){return this.registry.data.maps||[this.registry.data.grove,this.registry.data.skywater].filter(Boolean)}
  async startExpedition(mapId='veiled-grove',restore=null){
   const audioPromise=this.audio?.start();const fullPromise=this.fullscreen();const lockPromise=this.lockLandscape();this.requestWakeLock();
   await this.loadMap(mapId)

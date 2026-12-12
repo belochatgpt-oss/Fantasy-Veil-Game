@@ -65,13 +65,16 @@ jobs:
           css = Path("styles.css").read_text(encoding="utf-8")
           link = '<link rel="stylesheet" href="./styles.css">'
           if link in html:
-              html = html.replace(link, '<style id="fantasy-veil-bundled-styles">\\n' + css + '\\n</style>')
+              html = html.replace(link, '<style id="fantasy-veil-bundled-styles">' + chr(10) + css + chr(10) + '</style>')
           elif 'id="fantasy-veil-bundled-styles"' not in html:
               raise SystemExit("Could not find stylesheet insertion point in index.html")
           if 'id="fantasy-veil-bundled-styles"' not in html:
               raise SystemExit("Bundled stylesheet was not inserted")
           html_path.write_text(html, encoding="utf-8")
-          print(f"Embedded {len(css)} CSS characters into the deployed HTML.")
+          deployed = html_path.read_text(encoding="utf-8")
+          if "menu-brand{position:absolute" not in deployed or "fantasy-veil-bundled-styles" not in deployed:
+              raise SystemExit("Deployed HTML does not contain the expected menu stylesheet")
+          print(f"Embedded and verified {len(css)} CSS characters in the deployed HTML.")
           PY
       - name: Upload site
         uses: actions/upload-pages-artifact@v3

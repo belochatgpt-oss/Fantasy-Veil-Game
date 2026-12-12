@@ -2,7 +2,7 @@ const ROOT=new URL('../../content/',import.meta.url);
 const FILES={
   config:'config.json',towers:'towers.json',enemies:'enemies.json',
   statuses:'status-effects.json',abilities:'abilities.json',
-  grove:'maps/veiled-grove.json',skywater:'maps/skywater-ruins.json',locale:'localization/en.json'
+  grove:'maps/veiled-grove.json',skywater:'maps/skywater-ruins.json',locale:'localization/en.json',chapter1:'story/chapter-01.json',chapter2:'story/chapter-02.json'
 };
 export class ContentRegistry {
   constructor(){this.data={};}
@@ -23,6 +23,8 @@ export class ContentRegistry {
     for(const [key,map] of Object.entries({grove:this.data.grove,skywater:this.data.skywater})){
       if(!map?.id||!Array.isArray(map.paths)||!Array.isArray(map.buildSlots))throw new Error('Invalid map content: '+key);
     }
+  }
+    for(const key of ['chapter1','chapter2'])if(!this.data[key]?.scenes)throw new Error('Invalid story content: '+key);
   }
   tower(id){return this.data.towers[id]}
   enemy(id){return this.data.enemies[id]}

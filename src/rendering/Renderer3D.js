@@ -21,7 +21,7 @@ export class Renderer3D{
   this.onQualityFallback=null;this.onProfilerToggle=null;
   this.fps=60;this.frames=0;this.frameClock=0;this.frameMs=16.67;this.cpuMs=0;this.gpuMs=null;
   this.renderScale=.9;this.slowFrames=0;this.fastFrames=0;this.lastProfileUpdate=0;
-  this.textureStatsSource=null;this.lastStats={calls:0,triangles:0,geometries:0,textures:0};
+  this.textureStatsSource=null;this.performanceSettings={enableDynamicResolution:true,drsMinimumScale:.68,drsDownFrameMs:18.5,drsUpFrameMs:14,drsDownFrames:75,drsUpFrames:210};this.lastStats={calls:0,triangles:0,geometries:0,textures:0};
   this.gameStats={enemies:0,towers:0,projectiles:0,effects:0};
   this.renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance',stencil:false,depth:true,precision:'highp'});
   this.renderer.outputColorSpace=THREE.SRGBColorSpace;this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.08;
@@ -83,6 +83,7 @@ export class Renderer3D{
   this.resize();
  }
  setPresets(quality){this.qualities=quality}
+ setPerformanceConfig(settings){this.performanceSettings={...this.performanceSettings,...(settings||{})}}
  resize(){
   const w=Math.max(1,this.root.clientWidth),h=Math.max(1,this.root.clientHeight);
   this.pixelRatio=this.basePixelRatio*this.renderScale;
@@ -94,12 +95,14 @@ export class Renderer3D{
   this.sun.shadow.camera.updateProjectionMatrix();
  }
  updateDynamicResolution(frameMs){
-  if(!this.quality||this.qualityName==='Medium')return;
-  if(frameMs>18.5){this.slowFrames++;this.fastFrames=0}
-  else if(frameMs<14.0){this.fastFrames++;this.slowFrames=0}
+  const p=this.performanceSettings;
+  if(!this.quality||this.qualityName==='Medium'||p.enableDynamicResolution===false)return;
+  if(frameMs>(p.drsDownFrameMs??18.5)){this.slowFrames++;this.fastFrames=0}
+  else if(frameMs<(p.drsUpFrameMs??14)){this.fastFrames++;this.slowFrames=0}
   else{this.slowFrames=Math.max(0,this.slowFrames-1);this.fastFrames=Math.max(0,this.fastFrames-1)}
-  if(this.slowFrames>=75&&this.renderScale>.68){this.renderScale=Math.max(.68,this.renderScale-.05);this.slowFrames=0;this.resize();this.profilerNotice='DRS ↓ '+Math.round(this.renderScale*100)+'%'}
-  else if(this.fastFrames>=210&&this.renderScale<1){this.renderScale=Math.min(1,this.renderScale+.025);this.fastFrames=0;this.resize();this.profilerNotice='DRS ↑ '+Math.round(this.renderScale*100)+'%'}
+  const minimum=p.drsMinimumScale??.68,downSamples=p.drsDownFrames??75,upSamples=p.drsUpFrames??210;
+  if(this.slowFrames>=downSamples&&this.renderScale>minimum){this.renderScale=Math.max(minimum,this.renderScale-.05);this.slowFrames=0;this.resize();this.profilerNotice='DRS ↓ '+Math.round(this.renderScale*100)+'%'}
+  else if(this.fastFrames>=upSamples&&this.renderScale<1){this.renderScale=Math.min(1,this.renderScale+.025);this.fastFrames=0;this.resize();this.profilerNotice='DRS ↑ '+Math.round(this.renderScale*100)+'%'}
  }
  pollGpuTimer(){
   const gl=this.renderer.getContext(),ext=this.gpuExtension,q=this.pendingGpuQuery;

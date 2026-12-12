@@ -40,7 +40,7 @@ const enemies = read('src/rendering/EnemyFactory.js');
 assert(enemies.includes('makeBatch(this.healthGeometry,this.healthBackMaterial') && enemies.includes('makeBatch(this.healthGeometry,this.healthFillMaterial'), 'Enemy health bars must be instanced');
 assert(enemies.includes('coreBatches') && enemies.includes('new THREE.InstancedMesh(geometry,material,capacity)'), 'Enemy model parts must be batched by type');
 assert(enemies.includes('updateHealthBars()'), 'Instanced health-bar updater is missing');
-assert(enemies.includes('const last=this.active.length-1') && enemies.includes('this.active.pop()'), 'Enemy handle removal must use swap-remove');
+assert(enemies.includes('const index=this.active.indexOf(group),last=this.active.length-1') && enemies.includes('this.active.pop()'), 'Enemy handle removal must use swap-remove');
 assert(!enemies.includes('new THREE.CanvasTexture'), 'Enemy health bars must not create a canvas texture per enemy');
 
 const world = read('src/rendering/DioramaWorld.js');

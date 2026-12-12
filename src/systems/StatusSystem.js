@@ -16,5 +16,5 @@ export class StatusSystem{
  }
  multiplier(target){let speed=1;for(const [id] of target.statuses||[]){const d=this.defs[id];if(d.speedMultiplier)speed=Math.min(speed,d.speedMultiplier)}return speed}
  prevented(target){return target.statuses?.has('stun')||false}
- damageMultiplier(target){let m=1;if(target.statuses?.has('weakness'))m*=this.defs.weakness.damageTakenMultiplier||1;return m}
+ damageMultiplier(target){let m=1;if(target.statuses?.has('weakness'))m*=this.defs.weakness.damageTakenMultiplier||1;if(target.statuses?.has('armor'))m*=1-(this.defs.armor.damageReduction||0);return m}
 }

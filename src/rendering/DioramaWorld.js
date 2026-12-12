@@ -82,7 +82,6 @@ export class DioramaWorld{
   // beyond every legal camera position. The camera never sees the underlay edge.
   const underlay=mesh(new THREE.PlaneGeometry(this.shellWidth,this.shellDepth),this.materials.dirt,this.root,[0,-.42,0]);
   underlay.rotation.x=-Math.PI/2;underlay.receiveShadow=false;underlay.castShadow=false;
-  this.buildUnderRoots();
  }
  buildUnderRoots(){
   for(let i=0;i<22;i++){const x=this.rng.range(-this.map.size.width*.48,this.map.size.width*.48),z=this.rng.pick([-this.map.size.depth/2-.18,this.map.size.depth/2+.18]),len=this.rng.range(.8,2.7);const root=mesh(new THREE.CylinderGeometry(.025,.12,len,7),this.materials.bark,this.root,[x,-1.5,z]);root.rotation.z=this.rng.range(-.9,.9);root.rotation.x=this.rng.range(-.5,.5)}

@@ -52,6 +52,7 @@ const OPTIONAL_ASSETS = [
   './content/projectiles.json',
   './content/items.json',
   './content/chapters.json',
+  './content/maps/index.json',
   './content/maps/veiled-grove.json',
   './content/maps/skywater-ruins.json',
   './content/story/chapter-01.json',

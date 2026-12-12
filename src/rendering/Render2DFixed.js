@@ -180,7 +180,7 @@ export class Render2DFixed extends RenderBackend{
   const bake=await this.cache.getOrCreate(map,this.margin,async()=>makeMapBake(map,this.margin).canvas,bakeVersion);
   if(generation!==this.initGeneration){bake.image?.close?.();return}
   this.image=bake.image;this.bakeKey=bake.key;this.bakeCached=bake.cached;
-  await this.buildSpriteAtlas(session);
+  await this.buildSpriteAtlas(session,generation);
   if(generation!==this.initGeneration)return;
   this.resize();
  }
@@ -207,18 +207,19 @@ export class Render2DFixed extends RenderBackend{
  }
  worldToScreen(x,z,out={x:0,y:0}){return this.mapToScreen(x,z,out)}
  sortEntities(a,b){return a._fvSortY-b._fvSortY}
- async buildSpriteAtlas(session){
-  this.spriteAtlas.dispose();this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});
+ async buildSpriteAtlas(session,generation=this.initGeneration){
+  this.spriteAtlas.dispose();const atlas=new SpriteAtlas({width:2048,height:2048,padding:5});this.spriteAtlas=atlas;
   const enemies=session?.registry?.data?.enemies||{},towers=session?.registry?.data?.towers||{};
   const enemyIds=Object.keys(enemies).sort(),towerIds=Object.keys(towers).sort();
   const spriteVersion=this.config.cameraModes?.spriteBakeVersion||1;
   const ids=['enemies:'+enemyIds.join(','),'towers:'+towerIds.join(',')].join('|');
-  await this.spriteAtlas.buildCached('sprite-atlas-v'+spriteVersion+'-'+ids,()=>{
+  await atlas.buildCached('sprite-atlas-v'+spriteVersion+'-'+ids,()=>{
    const entries=[];
    for(const id of enemyIds)entries.push({key:'enemy:'+id,image:makeEnemySprite(id)});
    for(const id of towerIds)for(let tier=1;tier<=3;tier++)entries.push({key:'ward:'+id+':'+tier,image:makeWardSprite(id,tier)});
    return entries;
   });
+  if(generation!==this.initGeneration)atlas.dispose();
  }
  drawSprite(key,x,y,width,height){
   const frame=this.spriteAtlas.frames.get(key);if(!frame)return false;
@@ -307,6 +308,7 @@ export class Render2DFixed extends RenderBackend{
  recenter(){}
  async setWorld(map,world,session){this.initGeneration++;this.image?.close?.();this.image=null;return this.init(map,world,session)}
  dispose(){
+  this.initGeneration++;
   this.resizeObserver?.disconnect();this.canvas.removeEventListener('pointerdown',this.onPointerDown,true);this.canvas.removeEventListener('pointermove',this.onPointerMove,true);this.canvas.removeEventListener('pointerup',this.onPointerUp,true);this.canvas.removeEventListener('pointercancel',this.onPointerUp,true);this.pointerStates.clear();this.image?.close?.();this.image=null;this.cache.dispose();
   this.spriteAtlas.dispose();this.profiler.remove();
  }

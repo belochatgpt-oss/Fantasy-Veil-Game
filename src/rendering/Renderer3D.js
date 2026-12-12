@@ -19,7 +19,7 @@ export class Renderer3D{
  constructor(root,canvas,quality='Ultra'){
   this.root=root;this.canvas=canvas;this.qualityName=quality;this.qualities=null;
   this.onQualityFallback=null;this.onProfilerToggle=null;
-  this.fps=60;this.frames=0;this.frameClock=0;this.frameMs=16.67;this.cpuMs=0;this.gpuMs=null;
+  this.fps=60;this.frames=0;this.frameClock=0;this.frameMs=16.67;this.cpuMs=0;this.gpuMs=null;this.lastRenderTime=0;
   this.renderScale=.9;this.slowFrames=0;this.fastFrames=0;this.lastProfileUpdate=0;
   this.textureStatsSource=null;this.performanceSettings={enableDynamicResolution:true,drsMinimumScale:.68,drsDownFrameMs:18.5,drsUpFrameMs:14,drsDownFrames:75,drsUpFrames:210};this.lastStats={calls:0,triangles:0,geometries:0,textures:0};
   this.gameStats={enemies:0,towers:0,projectiles:0,effects:0};
@@ -119,12 +119,15 @@ export class Renderer3D{
  }
  endGpuTimer(){if(this.gpuExtension&&this.pendingGpuQuery)this.renderer.getContext().endQuery(this.gpuExtension.TIME_ELAPSED_EXT)}
  render(dt,time,session=null){
-  const frameStart=performance.now();this.renderer.info.reset();this.pollGpuTimer();this.beginGpuTimer();
-  this.sun.position.x=-14+Math.sin(time*.0001)*1.1;this.sun.position.z=-12+Math.cos(time*.00008)*1.1;
-  this.finish.uniforms.time.value=time;this.composer.render(Math.min(dt,.05));this.endGpuTimer();
+  const frameStart=performance.now(),wallTime=Number.isFinite(time)?time:frameStart;
+  const frameMs=this.lastRenderTime?Math.max(0,wallTime-this.lastRenderTime):Math.max(0,dt*1000);
+  this.lastRenderTime=wallTime;
+  this.renderer.info.reset();this.pollGpuTimer();this.beginGpuTimer();
+  this.sun.position.x=-14+Math.sin(wallTime*.0001)*1.1;this.sun.position.z=-12+Math.cos(wallTime*.00008)*1.1;
+  this.finish.uniforms.time.value=wallTime;this.composer.render(Math.min(dt,.05));this.endGpuTimer();
   const cpu=performance.now()-frameStart;this.cpuMs=this.cpuMs?this.cpuMs*.85+cpu*.15:cpu;
-  const frameMs=Math.max(0,dt*1000);this.frameMs=this.frameMs*.88+frameMs*.12;
-  this.frames++;this.frameClock+=dt;
+  this.frameMs=this.frameMs*.88+frameMs*.12;
+  this.frames++;this.frameClock+=frameMs/1000;
   if(this.frameClock>=1){this.fps=this.frames/this.frameClock;this.frames=0;this.frameClock=0}
   this.updateDynamicResolution(this.frameMs);
   this.lastStats.calls=this.renderer.info.render.calls;this.lastStats.triangles=this.renderer.info.render.triangles;this.lastStats.geometries=this.renderer.info.memory.geometries;this.lastStats.textures=this.renderer.info.memory.textures;

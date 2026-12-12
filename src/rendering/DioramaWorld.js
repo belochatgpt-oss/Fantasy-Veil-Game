@@ -128,7 +128,7 @@ export class DioramaWorld{
   for(let i=0;i<configs.length;i++){const c=configs[i],g=new THREE.PlaneGeometry(c.w,c.d,20,20);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.position.set(c.x,-.06,c.z);m.receiveShadow=false;m.castShadow=false;this.root.add(m);this.water.push(m)}
   const foamMat=new THREE.MeshBasicMaterial({color:0xc1e4ca,transparent:true,opacity:.16,depthWrite:false});
   const foamGeo=new THREE.TorusGeometry(.14,.012,4,9),foam=new THREE.InstancedMesh(foamGeo,foamMat,35),dummy=new THREE.Object3D();let n=0;
-  for(let i=0;i<35;i++){const x=this.rng.range(-13,13),z=this.rng.range(-8,8);dummy.position.set(x,.012,z);dummy.rotation.set(-Math.PI/2,this.rng.range(0,6),0);const scale=this.rng.range(.55,1.5);dummy.scale.set(scale,scale*.6,scale);dummy.updateMatrix();foam.setMatrixAt(n++,dummy.matrix)}
+  for(let i=0;i<35;i++){const x=this.rng.range(-this.map.size.width*.5+1,this.map.size.width*.5-1),z=this.rng.range(-this.map.size.depth*.5+1,this.map.size.depth*.5-1);dummy.position.set(x,.012,z);dummy.rotation.set(-Math.PI/2,this.rng.range(0,6),0);const scale=this.rng.range(.55,1.5);dummy.scale.set(scale,scale*.6,scale);dummy.updateMatrix();foam.setMatrixAt(n++,dummy.matrix)}
   foam.count=n;foam.instanceMatrix.needsUpdate=true;this.groups.paths.add(foam);
  }
  buildSlots(){
@@ -159,9 +159,9 @@ export class DioramaWorld{
  buildFlora(){
   const density=this.q.foliageDensity||1,count=Math.floor((this.map.decor.trees||45)*density),leafMat=this.materials.leaves;
   this.makeInstancedTrees(count);
-  this.makeInstancedDecor('rock',Math.floor(70*density));this.makeInstancedDecor('fern',Math.floor((this.map.decor.ferns||80)*density));this.makeInstancedDecor('mushroom',Math.floor((this.map.decor.mushrooms||30)*density));this.makeInstancedDecor('flower',Math.floor((this.map.decor.flowers||160)*density));
+  this.makeInstancedDecor('rock',Math.floor((this.map.decor.rocks||70)*density));this.makeInstancedDecor('fern',Math.floor((this.map.decor.ferns||80)*density));this.makeInstancedDecor('mushroom',Math.floor((this.map.decor.mushrooms||30)*density));this.makeInstancedDecor('flower',Math.floor((this.map.decor.flowers||160)*density));
   // Clustered floating pollen motes
-  const pollenGeo=new THREE.SphereGeometry(.025,6,6),pollenMat=new THREE.MeshBasicMaterial({color:0xe5e8a4,transparent:true,opacity:.7});const motes=new THREE.InstancedMesh(pollenGeo,pollenMat,150),dummy=new THREE.Object3D();this.pollen=motes;for(let i=0;i<150;i++){dummy.position.set(this.rng.range(-14,14),this.rng.range(.3,4),this.rng.range(-8,8));dummy.scale.setScalar(this.rng.range(.5,2));dummy.updateMatrix();motes.setMatrixAt(i,dummy.matrix)}this.groups.decor.add(motes);
+  const pollenGeo=new THREE.SphereGeometry(.025,6,6),pollenMat=new THREE.MeshBasicMaterial({color:0xe5e8a4,transparent:true,opacity:.7});const motes=new THREE.InstancedMesh(pollenGeo,pollenMat,150),dummy=new THREE.Object3D();this.pollen=motes;for(let i=0;i<150;i++){dummy.position.set(this.rng.range(-this.map.size.width*.5+1,this.map.size.width*.5-1),this.rng.range(.3,4),this.rng.range(-this.map.size.depth*.5+1,this.map.size.depth*.5-1));dummy.scale.setScalar(this.rng.range(.5,2));dummy.updateMatrix();motes.setMatrixAt(i,dummy.matrix)}this.groups.decor.add(motes);
  }
  makeInstancedTrees(count){
   if(!count)return;
@@ -175,7 +175,7 @@ export class DioramaWorld{
   let trunkIndex=0,branchIndex=0,crownIndex=0,tries=0;
   while(trunkIndex<count&&tries<count*12){
    tries++;
-   const x=this.rng.range(-14,14),z=this.rng.range(-8.5,8.5);
+   const x=this.rng.range(-this.map.size.width*.5+1.2,this.map.size.width*.5-1.2),z=this.rng.range(-this.map.size.depth*.5+1.2,this.map.size.depth*.5-1.2);
    if(this.nearAnyPath(x,z,2.2)||this.nearSlot(x,z,1.6))continue;
    const y=this.heightAt(x,z),scale=this.rng.range(.72,1.42),yaw=this.rng.range(0,Math.PI*2);
    dummy.position.set(x,y+1.35*scale,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunks.setMatrixAt(trunkIndex++,dummy.matrix);

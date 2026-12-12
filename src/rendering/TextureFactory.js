@@ -41,6 +41,12 @@ function textureCanvas(kind,size=1024){
  const edge=ctx.createLinearGradient(0,0,size,size);edge.addColorStop(0,'rgba(255,255,255,.12)');edge.addColorStop(.5,'rgba(255,255,255,0)');edge.addColorStop(1,'rgba(0,0,0,.17)');ctx.fillStyle=edge;ctx.fillRect(0,0,size,size);
  return c;
 }
+function emissiveField(kind,size){
+ const c=canvas(size),ctx=c.getContext('2d'),rng=seeded(size+kind.length*191);ctx.fillStyle='#000000';ctx.fillRect(0,0,size,size);
+ if(kind==='stone'||kind==='gold'||kind==='crystal'){ctx.strokeStyle=kind==='crystal'?'#8a72dc':'#bb914f';ctx.lineWidth=Math.max(2,size/420);ctx.globalAlpha=.35;for(let i=0;i<18;i++){let x=rng()*size,y=rng()*size;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rng()-.5)*size*.18,y+(rng()-.5)*size*.18);ctx.stroke()}}
+ if(kind==='leaves'||kind==='grass'){ctx.strokeStyle='#a5de88';ctx.globalAlpha=.28;ctx.lineWidth=Math.max(1,size/700);for(let i=0;i<140;i++){let x=rng()*size,y=rng()*size;ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+8,y-18,x+12,y-32);ctx.stroke()}}
+ ctx.globalAlpha=1;return c;
+}
 function heightField(kind,size){
  const c=canvas(size),ctx=c.getContext('2d'),rng=seeded(size+kind.length*71);ctx.fillStyle='#808080';ctx.fillRect(0,0,size,size);
  for(let i=0;i<size*1.5;i++){let x=rng()*size,y=rng()*size,r=1+rng()*12,v=90+rng()*100;ctx.fillStyle='rgb('+v+','+v+','+v+')';ctx.globalAlpha=.2+rng()*.38;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
@@ -60,13 +66,15 @@ export class TextureFactory{
  get(kind,size=1024){
   const key=kind+':'+size;if(this.cache.has(key))return this.cache.get(key);
   const base=textureCanvas(kind,size),height=heightField(kind,size);
-  const maps={map:canvasTexture(base,true),normalMap:canvasTexture(normalFromHeight(height)),roughnessMap:canvasTexture(height)};
+  const maps={map:canvasTexture(base,true),normalMap:canvasTexture(normalFromHeight(height)),roughnessMap:canvasTexture(height),bumpMap:canvasTexture(height),emissiveMap:canvasTexture(emissiveField(kind,size),true)};
   const max=this.renderer?.capabilities?.getMaxAnisotropy?.()||8;Object.values(maps).forEach(t=>{t.anisotropy=Math.min(16,max)});
   this.cache.set(key,maps);return maps;
  }
  material(kind,options={}){
   const maps=this.get(kind,options.resolution||1024);
-  return new THREE.MeshPhysicalMaterial({map:maps.map,normalMap:maps.normalMap,roughnessMap:maps.roughnessMap,roughness:options.roughness??.82,metalness:options.metalness??0,clearcoat:options.clearcoat??0.08,clearcoatRoughness:.55,normalScale:new THREE.Vector2(.22,.22),color:options.color||0xffffff,emissive:options.emissive||0x000000,emissiveIntensity:options.emissiveIntensity||0,side:options.side||THREE.FrontSide});
+  const material=new THREE.MeshPhysicalMaterial({map:maps.map,normalMap:maps.normalMap,roughnessMap:maps.roughnessMap,bumpMap:options.bump===false?null:maps.bumpMap,bumpScale:options.bumpScale??.035,emissiveMap:options.emissive?maps.emissiveMap:null,roughness:options.roughness??.82,metalness:options.metalness??0,clearcoat:options.clearcoat??.08,clearcoatRoughness:.55,normalScale:new THREE.Vector2(.22,.22),color:options.color||0xffffff,emissive:options.emissive||0x000000,emissiveIntensity:options.emissiveIntensity||0,side:options.side||THREE.FrontSide});
+  if(options.wind){material.onBeforeCompile=shader=>{shader.uniforms.uVeilWind={value:0};shader.vertexShader='uniform float uVeilWind;\\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\ntransformed.x += sin(position.y*1.7 + uVeilWind + position.x*1.1) * 0.045 * max(0.0, position.y);');material.userData.windShader=shader};material.customProgramCacheKey=()=> 'veil-wind-v1'}
+  return material;
  }
  dispose(){for(const maps of this.cache.values())Object.values(maps).forEach(t=>t.dispose());this.cache.clear()}
 }

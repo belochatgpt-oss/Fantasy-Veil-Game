@@ -35,8 +35,8 @@ assert(cache.includes('bakeVersion'), 'Map bake cache key must include its expli
 assert(fixed.includes('cache.getOrCreate(map,this.margin'), '2D static map must be cached');
 assert(fixed.includes('screenToWorld(clientX,clientY)'), '2D backend must expose world picking');
 assert(fixed.includes('Math.min(window.devicePixelRatio||1,this.config.performance?.max2dDpr||3)'), '2D render resolution must respect configurable DPR cap');
-assert(fixed.includes('this.ctx.drawImage(this.image'), 'Static map must be one cached image draw');
-assert(fixed.includes('new SpriteAtlas') && fixed.includes('buildCached') && fixed.includes('spriteAtlas.draw'), 'Dynamic unit art must be packed into a reusable sprite atlas');
+assert(fixed.includes('ctx.drawImage(this.image'), 'Static map must be one cached image draw');
+assert(fixed.includes('new SpriteAtlas') && fixed.includes('buildCached') && fixed.includes('spriteAtlas.frames.get'), 'Dynamic unit art must be packed into a reusable sprite atlas');
 
 const camera = read('src/rendering/CameraController.js');
 for (const token of ['projectCorners(', 'intersectPlane(', 'computeTargetLimits(', 'targetLimits.minX', 'targetLimits.maxX', 'minZoom', 'runBoundsSanitySweep']) {

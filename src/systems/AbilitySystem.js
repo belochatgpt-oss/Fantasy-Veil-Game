@@ -8,5 +8,5 @@ export class AbilitySystem{
   this.events.emit('onAbilityCast',{id,definition:def});return true;
  }
  update(dt){for(const id of Object.keys(this.cooldowns))this.cooldowns[id]=Math.max(0,this.cooldowns[id]-dt);this.buffs.veilShift=Math.max(0,(this.buffs.veilShift||0)-dt)}
- fireRateMultiplier(){return this.buffs.veilShift>0?.55:1}
+ fireRateMultiplier(){return this.buffs.veilShift > 0 ? 0.55 : 1}
 }

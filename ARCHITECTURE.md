@@ -1,4 +1,4 @@
-# Architecture — Fantasy Veil 0.50
+# Architecture — Fantasy Veil 0.51
 
 - src/main.js: module entry point and boot failure display.
 - src/app/GameApp.js: lifecycle orchestration and integration.

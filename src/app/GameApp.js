@@ -87,6 +87,7 @@ export class GameApp{
    this.state.set('Result',true);if(result.victory){this.audio.play('victory');this.clearRun()}else{this.audio.play('defeat');this.clearRun()}this.ui.showResult(result);
   });
   this.events.on('onEssenceChanged',()=>this.saveRun());
+  this.events.on('onStorySceneSeen',()=>this.progression.persist());
  }
  mapList(){return [this.registry.data.grove,this.registry.data.skywater].filter(Boolean)}
  async startExpedition(mapId='veiled-grove',restore=null){

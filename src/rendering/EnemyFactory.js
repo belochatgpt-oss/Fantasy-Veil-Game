@@ -36,6 +36,8 @@ export class EnemyFactory{
   this.haloBatch=this.makeBatch(this.haloGeometry,this.materials.halo,this.capacity,'EnemyHealerHalos');
   this.shardBatch=this.makeBatch(this.shardGeometry,this.materials.shard,this.capacity*4,'EnemySplitterShards');
   this.finBatch=this.makeBatch(this.finGeometry,this.materials.fin,this.capacity,'EnemyRunnerFins');
+  this.spineGeometry=new THREE.ConeGeometry(.19,.72,6,1);
+  this.spineBatch=this.makeBatch(this.spineGeometry,this.materials.armor,this.capacity*3,'EnemyDorsalSpines');
 
   this.healthGeometry=new THREE.PlaneGeometry(1,.13);
   this.healthBackMaterial=new THREE.MeshBasicMaterial({color:0x09120d,depthTest:false,depthWrite:false});
@@ -122,7 +124,7 @@ export class EnemyFactory{
 
  updateHealthBars(){
   const dummy=this.dummy,camera=this.camera;
-  let eyeCount=0,armorCount=0,wingCount=0,haloCount=0,shardCount=0,finCount=0,barCount=0,colorDirty=false;
+  let eyeCount=0,armorCount=0,wingCount=0,haloCount=0,shardCount=0,finCount=0,spineCount=0,barCount=0,colorDirty=false;
   for(let typeIndex=0;typeIndex<this.typeConfigList.length;typeIndex++)this.typeConfigList[typeIndex].count=0;
   this.healthRight.set(1,0,0).applyQuaternion(camera.quaternion);
 
@@ -148,6 +150,11 @@ export class EnemyFactory{
     dummy.position.set(position.x,position.y+.98*scale+bob,position.z);
     dummy.rotation.set(0,u.elapsed*.25,0);dummy.scale.set(1.1*scale,.52*scale,.95*scale);dummy.updateMatrix();
     this.armorBatch.setMatrixAt(armorCount++,dummy.matrix);
+    for(let spine=0;spine<3;spine++){
+     dummy.position.set(position.x+(spine-1)*.27*scale,position.y+1.25*scale+bob,position.z-.24*scale);
+     dummy.rotation.set(-.16,0,(spine-1)*-.12);dummy.scale.set(.72*scale,.82*scale,.72*scale);dummy.updateMatrix();
+     this.spineBatch.setMatrixAt(spineCount++,dummy.matrix);
+    }
    }
    if(config.flying){
     for(let side=-1;side<=1;side+=2){
@@ -204,6 +211,7 @@ export class EnemyFactory{
   this.haloBatch.count=haloCount;if(haloCount)this.haloBatch.instanceMatrix.needsUpdate=true;
   this.shardBatch.count=shardCount;if(shardCount)this.shardBatch.instanceMatrix.needsUpdate=true;
   this.finBatch.count=finCount;if(finCount)this.finBatch.instanceMatrix.needsUpdate=true;
+  this.spineBatch.count=spineCount;if(spineCount)this.spineBatch.instanceMatrix.needsUpdate=true;
   this.healthBack.count=barCount;if(barCount)this.healthBack.instanceMatrix.needsUpdate=true;
   this.healthFill.count=barCount;if(barCount)this.healthFill.instanceMatrix.needsUpdate=true;
   if(colorDirty&&this.healthFill.instanceColor)this.healthFill.instanceColor.needsUpdate=true;

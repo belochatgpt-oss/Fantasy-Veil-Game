@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 export class EnemyFactory{
- constructor(scene,textureFactory){this.scene=scene;this.tx=textureFactory;this.materials={skin:new THREE.MeshPhysicalMaterial({color:0x7763a0,roughness:.54,metalness:.1,clearcoat:.35}),armor:new THREE.MeshStandardMaterial({color:0x4c5660,metalness:.5,roughness:.46}),wing:new THREE.MeshPhysicalMaterial({color:0x91b9ba,transparent:true,opacity:.62,side:THREE.DoubleSide,roughness:.28})}}
+ constructor(scene,textureFactory){this.scene=scene;this.tx=textureFactory;this.materials={armor:this.tx.material('stone',{metalness:.35,roughness:.5}),wing:this.tx.material('leaves',{roughness:.26,clearcoat:.8})}}
  create(def,scale=1){
   const g=new THREE.Group();g.userData={kind:'enemy',enemyId:def.id,elapsed:0,def};const c=def.id==='brute'||def.id==='miniBoss'||def.id==='boss'?0x71658b:def.id==='flyer'?0x8cc7c0:def.id==='healer'?0xc9d4c5:def.id==='shielder'?0x728795:def.id==='veiled'?0x4c3d68:0x8e75b7;
-  const skin=new THREE.MeshPhysicalMaterial({color:c,roughness:.5,metalness:.12,clearcoat:.4,emissive:def.id==='veiled'?0x3b2b69:0x17112b,emissiveIntensity:.45});
+  const skin=this.tx.material(def.id==='veiled'||def.id==='boss'?'crystal':'leaves',{color:c,roughness:.5,metalness:.12,clearcoat:.4,emissive:def.id==='veiled'?0x3b2b69:0x17112b,emissiveIntensity:.45});
   const size=def.id==='boss'?1.6:def.id==='miniBoss'?1.3:def.id==='brute'?1.15:def.id==='swarmer'?.55:1;
   const core=new THREE.Mesh(def.id==='brute'||def.id==='boss'?new THREE.DodecahedronGeometry(.53,1):new THREE.IcosahedronGeometry(.4,1),skin);core.scale.set(.85,1.12,.8);core.position.y=.72*size;core.castShadow=true;g.add(core);g.userData.core=core;
   const eyes=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshBasicMaterial({color:0xffe6b6}));eyes.position.set(-.15,.8*size,.32);g.add(eyes);const eye2=eyes.clone();eye2.position.x=.15;g.add(eye2);

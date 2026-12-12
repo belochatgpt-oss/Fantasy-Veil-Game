@@ -219,8 +219,9 @@ export class Render2DFixed extends RenderBackend{
   const size=unit*2.9*(tower.level===3?1.1:tower.level===2?1.05:1),ctx=this.ctx;
   ctx.save();ctx.fillStyle='#07150c99';ctx.beginPath();ctx.ellipse(p.x,p.y+size*.35,size*.52,size*.2,0,0,Math.PI*2);ctx.fill();
   if(tower===this.session.selectedTower){
-   ctx.fillStyle='#edce8b12';ctx.beginPath();ctx.arc(p.x,p.y,size*.92,0,Math.PI*2);ctx.fill();
-   ctx.strokeStyle='#f0d58b';ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.beginPath();ctx.arc(p.x,p.y,size*.92,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+   const rangeRadius=tower.range*unit;
+   ctx.fillStyle='#edce8b0c';ctx.beginPath();ctx.arc(p.x,p.y,rangeRadius,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#f0d58b';ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.beginPath();ctx.arc(p.x,p.y,rangeRadius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
   }
   this.drawSprite('ward:'+tower.def.id+':'+tower.level,p.x-size*.62,p.y-size*1.06,size*1.24,size*1.4);ctx.restore();this.spriteCount++;this.canvasOps+=3;
  }

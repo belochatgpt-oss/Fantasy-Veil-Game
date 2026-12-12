@@ -19,6 +19,8 @@ export class UIController{
   this.el('specialize-b').onclick=()=>this.app.upgradeSelected('B');
   this.el('retry-game').onclick=()=>this.app.restart();
   this.el('result-to-menu').onclick=()=>this.app.returnToMenu();
+  this.el('dialogue-next').onclick=()=>this.app.story?.next();
+  this.el('dialogue-skip').onclick=()=>this.app.story?.skip();
   document.querySelectorAll('[data-screen]').forEach(b=>b.addEventListener('click',()=>this.showScreen(b.dataset.screen)));
   document.querySelectorAll('[data-ability]').forEach(b=>b.addEventListener('click',()=>this.app.castAbility(b.dataset.ability)));
   this.el('portrait-continue').onclick=()=>{this.app.forcePortrait=true;this.el('orientation-screen').hidden=true};
@@ -51,12 +53,19 @@ export class UIController{
   this.el('selection-hint').textContent=tower.def.name+' selected';
  }
  showMenu(){
-  this.app.state.set('Menu',true);this.el('menu-screen').hidden=false;this.el('sub-screen').hidden=true;this.el('hud-top').hidden=true;this.el('ward-bar').hidden=true;this.el('wave-preview').hidden=true;this.el('ability-tray').hidden=true;this.el('tower-context').hidden=true;this.el('pause-screen').hidden=true;this.el('result-screen').hidden=true;this.el('continue-expedition').hidden=!this.app.hasSave;this.el('orientation-screen').hidden=true;
+  this.app.state.set('Menu',true);this.el('menu-screen').hidden=false;this.el('sub-screen').hidden=true;this.el('hud-top').hidden=true;this.el('ward-bar').hidden=true;this.el('wave-preview').hidden=true;this.el('ability-tray').hidden=true;this.el('tower-context').hidden=true;this.el('pause-screen').hidden=true;this.el('result-screen').hidden=true;this.el('continue-expedition').hidden=!this.app.hasSave;this.el('orientation-screen').hidden=true;this.el('dialogue-box').hidden=true;
  }
  showScreen(name){
   const nextState=({maps:'MapSelect',codex:'Codex',talents:'Talents',settings:'Settings',howto:'HowTo'})[name];if(nextState&&this.app.state.can(nextState))this.app.state.set(nextState);
   this.el('menu-screen').hidden=true;this.el('sub-screen').hidden=false;const host=this.el('sub-content');host.innerHTML='';
-  if(name==='maps'){host.innerHTML='<p class="eyebrow">CHOOSE YOUR EXPEDITION</p><h2>REALM ATLAS</h2><div class="entry-grid">'+this.app.mapList().map(m=>'<button class="entry-card map-choice" data-map="'+m.id+'"><b>CHAPTER '+m.chapter+'</b><span>'+m.name+'<br>'+m.subtitle+'</span></button>').join('')+'</div>';host.querySelectorAll('[data-map]').forEach(b=>b.onclick=()=>{this.app.state.set('Loadout',true);this.app.startExpedition(b.dataset.map)})}
+  if(name==='maps'){
+   const maps=this.app.mapList();
+   host.innerHTML='<p class="eyebrow">CHOOSE YOUR EXPEDITION</p><h2>REALM ATLAS</h2><div class="entry-grid">'+maps.map(m=>{
+    const unlocked=m.chapter===1||!!this.app.profile.chapters?.[m.chapter-1]?.complete;
+    return '<button class="entry-card map-choice" data-map="'+m.id+'" '+(unlocked?'':'disabled')+'><b>CHAPTER '+m.chapter+(unlocked?'':' · SEALED')+'</b><span>'+m.name+'<br>'+m.subtitle+'</span></button>';
+   }).join('')+'</div>';
+   host.querySelectorAll('[data-map]:not(:disabled)').forEach(b=>b.onclick=()=>{this.app.state.set('Loadout',true);this.app.startExpedition(b.dataset.map)});
+  }
   else if(name==='codex'){const seen=this.app.profile.bestiary||[];host.innerHTML='<p class="eyebrow">ARCHIVES OF THE VEIL</p><h2>FIELD CODEX</h2><p>Creatures encountered during your Expeditions are recorded here.</p><div class="entry-grid">'+Object.values(this.registry.data.enemies).map(e=>'<article class="entry-card"><b>'+(seen.includes(e.id)?e.name:'UNKNOWN PRESENCE')+'</b><span>'+(seen.includes(e.id)?e.lore:'Unrecorded. Encounter this presence to reveal its lore.')+'</span></article>').join('')+'</div>'}
   else if(name==='talents'){host.innerHTML='<p class="eyebrow">LONG-TERM PROGRESSION · '+(this.app.profile.talentPoints||0)+' AVAILABLE POINTS</p><h2>GROVE TALENTS</h2><p>Spend chapter-earned Talent Points to strengthen future Expeditions.</p><div class="entry-grid"><article class="entry-card"><b>HEARTROOT MEMORY</b><span>+2 starting Heartroot vitality per rank.</span><button class="btn btn-mini" data-talent="heartrootMemory">UPGRADE · 1 POINT</button></article><article class="entry-card"><b>ESSENCE HARVEST</b><span>+15 starting Essence per rank.</span><button class="btn btn-mini" data-talent="essenceHarvest">UPGRADE · 1 POINT</button></article><article class="entry-card"><b>WARD RESONANCE</b><span>+5% Guardian Ward damage per rank.</span><button class="btn btn-mini" data-talent="wardResonance">UPGRADE · 1 POINT</button></article></div>';host.querySelectorAll('[data-talent]').forEach(b=>b.onclick=()=>{if(this.app.buyTalent(b.dataset.talent,1))this.showScreen('talents');else this.toast('NOT ENOUGH TALENT POINTS')})}
   else if(name==='howto'){host.innerHTML='<p class="eyebrow">FIELD GUIDE</p><h2>HOW TO PLAY</h2><h3>BUILD THE DEFENCE</h3><p>Select a Guardian Ward card, then tap an unoccupied sacred stone on the diorama. High-ground stones improve range; sacred stones increase power.</p><h3>READ THE RIFT</h3><p>Use the wave preview to see what is approaching. Ground and airborne creatures follow different routes. Aether wards can engage airborne foes.</p><h3>UPGRADE AND ADAPT</h3><p>Select a built Ward to upgrade it, choose a Tier III specialization, change its targeting order, or sell it for a partial Essence refund.</p><h3>USE YOUR ABILITIES</h3><p>Root Snare slows ground units, Sunburst strikes a cluster, and Veil Shift accelerates your Wards for a short time.</p><h3>CAMERA</h3><p>Drag to pan. Pinch to zoom. Use the fullscreen control in Settings. Landscape orientation is recommended.</p>'}
@@ -74,6 +83,15 @@ export class UIController{
  checkOrientation(){const show=innerHeight>innerWidth&&!this.app.forcePortrait;this.el('orientation-screen').hidden=!show}
  showPause(){this.el('pause-screen').hidden=false}
  showResult(result){this.el('result-screen').hidden=false;this.el('result-title').textContent=result.victory?'THE HEARTROOT ENDURES':'THE GROVE HAS FALLEN';this.el('result-summary').textContent='Expedition complete · '+result.wave+' waves · '+result.kills+' rift creatures · Heartroot '+result.heart+'/'+this.app.session.maxHeart;this.el('result-stars').textContent='✦ '.repeat(result.stars||0)}
+ showDialogue(line,meta={}){
+  const panel=this.el('dialogue-box');
+  if(!line){panel.hidden=true;return}
+  this.el('dialogue-speaker').textContent=(line.speaker||'THE VEIL').toUpperCase();
+  this.el('dialogue-line').textContent=line.text||'';
+  this.el('dialogue-portrait').textContent=(line.speaker||'✧').trim().slice(0,1).toUpperCase();
+  this.el('dialogue-progress').textContent=meta.remaining?('THE STORY CONTINUES · '+meta.remaining+' MORE'):'THE VEILBOUND GROVE';
+  panel.hidden=false;
+ }
  toast(message){const e=this.el('toast');e.textContent=message;e.classList.add('visible');clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>e.classList.remove('visible'),2100)}
  updateDebug(){if(this.el('debug-panel').hidden||!this.app.renderer)return;const s=this.app.renderer.stats;this.el('debug-stats').textContent='FPS '+this.app.renderer.fps.toFixed(0)+' · Draw calls '+s.calls+' · Triangles '+s.triangles}
 }

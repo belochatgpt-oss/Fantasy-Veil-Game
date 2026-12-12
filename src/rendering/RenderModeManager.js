@@ -17,19 +17,28 @@ export class RenderModeManager{
  async init(map,world,session,initialMode='free25d'){
   this.map=map;this.world=world;this.session=session;
   await this.free.init(map,world,session);
-  if(initialMode==='fixed2d')await this.switchTo('fixed2d',false);
-  else{this.mode='free25d';session?.setRenderMode('free25d');this.setVisible('free25d',false)}
+  if(initialMode==='fixed2d'){
+   await this.switchTo('fixed2d',false);
+  }else{
+   this.mode='free25d';session?.setRenderMode('free25d');this.setVisible('free25d',false);
+   this.preparePromise=this.fixed.init(map,world,session).catch(error=>{this.prepareError=error;console.warn('Fixed-camera preparation failed:',error);return null});
+  }
  }
  async attach(map,world,session){
   this.map=map;this.world=world;this.session=session;
   await this.free.init(map,world,session);
-  await this.fixed.setWorld(map,world,session);
+  if(this.mode==='fixed2d'){
+   await this.fixed.setWorld(map,world,session);this.preparePromise=null;this.prepareError=null;
+  }else{
+   this.prepareError=null;
+   this.preparePromise=this.fixed.setWorld(map,world,session).catch(error=>{this.prepareError=error;console.warn('Fixed-camera preparation failed:',error);return null});
+  }
  }
  get active(){return this.backends[this.mode]}
  async switchTo(mode,animate=true){
   if(!MODES.includes(mode))throw new Error('Unknown camera mode: '+mode);
   if(mode===this.mode)return false;
-  if(mode==='fixed2d'&&!this.fixed.image)await this.fixed.init(this.map,this.world,this.session);
+  if(mode==='fixed2d'&&!this.fixed.image){if(this.preparePromise)await this.preparePromise;if(!this.fixed.image){if(this.prepareError)throw this.prepareError;await this.fixed.init(this.map,this.world,this.session)}}
   if(mode==='free25d')this.free.init(this.map,this.world,this.session);
   this.mode=mode;
   this.session?.setRenderMode(mode);

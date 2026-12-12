@@ -260,7 +260,7 @@ export class BattleSession{
   this.enemyFactory.clear?.();
   for(const t of this.towers)this.wardFactory.remove(t.model);
   this.projectilePool.releaseAll();this.effectPool.releaseAll();
-  for(const pool of [this.projectilePool,this.effectPool])for(const item of pool.free){this.world.scene.remove(item.mesh);item.mesh.material.dispose()}
+  for(const item of this.effectPool.free){this.world.scene.remove(item.mesh);item.mesh.material.dispose()}
   this.world.scene.remove(this.projectileBatch);this.projectileGeometry.dispose();this.projectileMaterial.dispose();this.effectGeometry.dispose();this.projectilePool.free.length=0;this.effectPool.free.length=0;
   for(let i=0;i<this.damageNumbers.length;i++){const n=this.damageNumbers[i];this.world.scene.remove(n.sprite);n.texture.dispose();n.material.dispose()}
   for(let i=0;i<this.damageNumberPool.length;i++){const n=this.damageNumberPool[i];this.world.scene.remove(n.sprite);n.texture.dispose();n.material.dispose()}

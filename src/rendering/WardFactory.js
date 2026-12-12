@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 const box=(g,m,p,s)=>{const o=new THREE.Mesh(g,m);o.position.set(...p);o.scale.set(...s);o.castShadow=true;o.receiveShadow=true;return o};
 export class WardFactory{
- constructor(textures,scene){this.tx=textures;this.scene=scene;this.materials={stone:this.tx.material('stone'),bark:this.tx.material('bark'),leaf:this.tx.material('leaves'),gold:this.tx.material('gold',{metalness:.8,roughness:.22}),crystal:this.tx.material('crystal',{roughness:.14,metalness:.12,emissive:0x6d42b7,emissiveIntensity:.9})}}
+ constructor(textures,scene){this.tx=textures;this.scene=scene;this.materials={stone:this.tx.material('stone'),bark:this.tx.material('bark'),leaf:this.tx.material('leaves'),gold:this.tx.material('gold',{resolution:2048,metalness:.8,roughness:.22}),crystal:this.tx.material('crystal',{resolution:2048,roughness:.14,metalness:.12,emissive:0x6d42b7,emissiveIntensity:.9})}}
  create(def,position,slot){
   const root=new THREE.Group();root.position.copy(position);root.userData={kind:'ward',towerId:def.id,slot,level:1,branch:null,model:def.model};this.scene.add(root);
   const base=new THREE.Mesh(new THREE.CylinderGeometry(.62,.72,.28,10),this.materials.stone);base.position.y=.14;base.castShadow=true;base.receiveShadow=true;root.add(base);

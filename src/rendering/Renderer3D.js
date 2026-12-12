@@ -157,7 +157,7 @@ export class Renderer3D{
    ' · SHOT '+this.gameStats.projectiles+' · VFX '+this.gameStats.effects+notice;
  }
  get stats(){return this.lastStats}
- updateCamera(){this.cameraController.updateCamera()}
+ updateCamera(){this.cameraController.positionCamera()}
  pointerNDC(event){const rect=this.canvas.getBoundingClientRect();this.pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);this.raycaster.setFromCamera(this.pointer,this.camera)}
  pick(event,objects){this.pointerNDC(event);return this.raycaster.intersectObjects(objects,true)}
  groundPoint(event){this.pointerNDC(event);const point=new THREE.Vector3();return this.raycaster.ray.intersectPlane(this.groundPlane,point)?point:null}

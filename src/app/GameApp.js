@@ -72,6 +72,7 @@ export class GameApp{
   this.events.on('onTowerBuilt',()=>this.saveRun());
   this.events.on('onTowerUpgraded',()=>this.saveRun());
   this.events.on('onTowerSold',()=>this.saveRun());
+  this.events.on('onChapterComplete',()=>{this.profile=this.progression.profile;this.ui?.buildWardCards()});
   this.events.on('onWaveClear',()=>{this.audio.play('wave');this.audio.haptic(22);this.saveRun();this.ui?.renderPreview()});
   this.events.on('onWaveStart',()=>{this.audio.play('wave');this.audio.haptic(15);this.ui?.renderPreview()});
   this.events.on('onEnemyKilled',e=>{this.audio.play('kill');if(e.combo>=5)this.ui?.toast(e.combo+' VEIL COMBO')});
@@ -123,6 +124,7 @@ export class GameApp{
  setSpeed(){const s=this.session;if(!s)return 1;s.speed=s.speed===1?2:s.speed===2?3:1;return s.speed}
  setQuality(name){if(!this.registry.data.config.quality[name])return;this.renderer.applyQuality(name);this.profile.settings.quality=name;this.progression.updateSettings({quality:name});this.ui.toast('RENDER QUALITY · '+name)}
  async fullscreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen?.()}catch{}}
+ buyTalent(id,cost){const ok=this.progression.buyTalent(id,cost);if(ok){this.profile=this.progression.profile;this.ui.toast('TALENT AWAKENED');this.ui.buildWardCards()}return ok}
  async lockLandscape(){try{await screen.orientation?.lock?.('landscape')}catch{this.ui?.toast('Rotate your device for landscape play')}}
  async requestWakeLock(){try{this.wakeLock=await navigator.wakeLock?.request?.('screen')}catch{}}
  selectAt(event){

@@ -9,7 +9,7 @@ const FILES={
   skywater:'maps/skywater-ruins.json',
   locale:'localization/en.json',
   chapter1:'story/chapter-01.json',
-  chapter2:'story/chapter-02.json'
+  chapter2:'story/chapter-02.json',projectiles:'projectiles.json',items:'items.json',chapters:'chapters.json'
 };
 export class ContentRegistry{
   constructor(){this.data={}}
@@ -33,6 +33,8 @@ export class ContentRegistry{
     for(const key of ['chapter1','chapter2']){
       if(!this.data[key]?.scenes||!this.data[key]?.id)throw new Error('Invalid story content: '+key);
     }
+  }
+    if(!this.data.projectiles||!this.data.items||!this.data.chapters)throw new Error('Projectiles, items, and chapters are required content registries');
   }
   tower(id){return this.data.towers[id]}
   enemy(id){return this.data.enemies[id]}

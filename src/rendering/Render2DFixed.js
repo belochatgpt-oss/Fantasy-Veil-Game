@@ -209,6 +209,7 @@ export class Render2DFixed extends RenderBackend{
   ctx.drawImage(sprite,p.x-size*.62,p.y-size*1.06,size*1.24,size*1.4);ctx.restore();this.spriteCount++;this.canvasOps+=3;
  }
  drawEnemy(enemy,time){
+  if(enemy.def.behaviors?.includes('stealth')&&!this.session.isRevealed(enemy))return;
   const p=this.mapToScreen(enemy.position.x,enemy.position.z),ctx=this.ctx,unit=this.mapRect.width/this.worldW;
   const size=unit*(enemy.def.id==='boss'?2.9:enemy.def.id==='brute'||enemy.def.id==='miniBoss'?2.35:1.85),sprite=this.enemyTexture(enemy.def.id);
   const bob=Math.sin(time*.006+enemy.progress*17)*2;
@@ -228,7 +229,7 @@ export class Render2DFixed extends RenderBackend{
  }
  drawEffects(){
   const effects=this.session.effects,ctx=this.ctx;
-  for(let i=0;i<effects.length;i++){const e=effects[i],p=this.mapToScreen(e.mesh.position.x,e.mesh.position.z),life=clamp(e.life/e.max,0,1);
+  for(let i=0;i<effects.length;i++){const e=effects[i],position=e.position||(e.mesh&&e.mesh.position);if(!position)continue;const p=this.mapToScreen(position.x,position.z),life=clamp(e.life/e.max,0,1);
    ctx.save();ctx.globalAlpha=life*.7;ctx.strokeStyle='#'+(e.color>>>0).toString(16).padStart(6,'0');ctx.lineWidth=2.5;
    ctx.beginPath();ctx.ellipse(p.x,p.y,(1-life)*30+4,(1-life)*14+3,0,0,Math.PI*2);ctx.stroke();ctx.restore();this.canvasOps++}
  }

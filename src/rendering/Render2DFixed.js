@@ -190,16 +190,16 @@ export class Render2DFixed extends RenderBackend{
  sortEntities(a,b){return a._fvSortY-b._fvSortY}
  async buildSpriteAtlas(session){
   this.spriteAtlas.dispose();this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});
-  const entries=[];
-  const enemies=session?.registry?.data?.enemies||{};
-  const towers=session?.registry?.data?.towers||{};
-  for(const id of Object.keys(enemies)){const image=makeEnemySprite(id);entries.push({key:'enemy:'+id,image})}
-  for(const id of Object.keys(towers))for(let tier=1;tier<=3;tier++){
-   const image=makeWardSprite(id,tier);entries.push({key:'ward:'+id+':'+tier,image});
-  }
+  const enemies=session?.registry?.data?.enemies||{},towers=session?.registry?.data?.towers||{};
+  const enemyIds=Object.keys(enemies).sort(),towerIds=Object.keys(towers).sort();
   const spriteVersion=this.config.cameraModes?.spriteBakeVersion||1;
-  const ids=entries.map(entry=>entry.key).sort().join('|');
-  await this.spriteAtlas.buildCached('sprite-atlas-v'+spriteVersion+'-'+ids,entries);
+  const ids=['enemies:'+enemyIds.join(','),'towers:'+towerIds.join(',')].join('|');
+  await this.spriteAtlas.buildCached('sprite-atlas-v'+spriteVersion+'-'+ids,()=>{
+   const entries=[];
+   for(const id of enemyIds)entries.push({key:'enemy:'+id,image:makeEnemySprite(id)});
+   for(const id of towerIds)for(let tier=1;tier<=3;tier++)entries.push({key:'ward:'+id+':'+tier,image:makeWardSprite(id,tier)});
+   return entries;
+  });
  }
  drawSprite(key,x,y,width,height){
   const frame=this.spriteAtlas.frames.get(key);if(!frame)return false;

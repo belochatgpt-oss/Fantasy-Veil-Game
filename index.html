@@ -70,6 +70,11 @@
   <section id="pause-screen" class="screen modal-screen" hidden><div class="modal-card"><p class="eyebrow">EXPEDITION SUSPENDED</p><h2>THE GROVE IS STILL</h2><p>Your Guardian Wards are waiting.</p><button id="resume-game" class="btn btn-gold">RESUME EXPEDITION</button><button id="pause-to-menu" class="btn btn-glass">RETURN TO REALM MENU</button></div></section>
   <section id="result-screen" class="screen modal-screen" hidden><div class="modal-card"><p class="eyebrow">THE VEILBOUND GROVE</p><h2 id="result-title">THE HEARTROOT ENDURES</h2><p id="result-summary"></p><div id="result-stars" class="result-stars">✦ ✦ ✦</div><button id="retry-game" class="btn btn-gold">EXPEDITION AGAIN</button><button id="result-to-menu" class="btn btn-glass">RETURN TO REALM MENU</button></div></section>
 
+  <section id="dialogue-box" class="dialogue-box" hidden aria-live="polite">
+    <div class="dialogue-portrait" id="dialogue-portrait">✧</div>
+    <div class="dialogue-copy"><small id="dialogue-speaker">KEEPER</small><p id="dialogue-line"></p><div id="dialogue-progress">THE VEILBOUND GROVE</div></div>
+    <div class="dialogue-actions"><button id="dialogue-skip" class="btn btn-small">SKIP</button><button id="dialogue-next" class="btn btn-gold btn-small">CONTINUE →</button></div>
+  </section>
   <div id="orientation-screen" class="orientation-screen" hidden><div class="rotate-icon">▱</div><b>TURN YOUR DEVICE</b><span>Fantasy Veil is crafted for landscape expeditions.</span><button id="portrait-continue">CONTINUE ANYWAY</button></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="debug-panel" class="debug-panel" hidden><b>REALM DEBUG</b><span id="debug-stats">FPS — · Draw calls —</span><button id="debug-add-essence">+500 ESSENCE</button><button id="debug-spawn">SPAWN ENEMY</button><button id="debug-skip">SKIP WAVE</button></div>

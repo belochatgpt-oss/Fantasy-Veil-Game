@@ -109,7 +109,7 @@ export class EnemyFactory{
    );
    this.pools.set(def.id,pool);
   }
-  const group=pool.acquire({scale});this.active.push(group);return group;
+  const group=pool.acquire({scale});group.userData.activeIndex=this.active.length;this.active.push(group);return group;
  }
 
  setHealth(group,ratio){group.userData.healthRatio=THREE.MathUtils.clamp(ratio,0,1)}
@@ -211,9 +211,12 @@ export class EnemyFactory{
  }
 
  dispose(group){
-  const index=this.active.indexOf(group),last=this.active.length-1;
-  if(index>=0){if(index!==last)this.active[index]=this.active[last];this.active.pop()}
-  group.visible=false;
+  const index=group.userData.activeIndex,last=this.active.length-1;
+  if(index>=0&&index<=last&&this.active[index]===group){
+   if(index!==last){const moved=this.active[last];this.active[index]=moved;moved.userData.activeIndex=index}
+   this.active.pop();
+  }
+  group.userData.activeIndex=-1;group.visible=false;
   const pool=this.pools.get(group.userData.enemyId);if(pool)pool.release(group);
  }
 

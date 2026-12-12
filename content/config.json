@@ -1,13 +1,90 @@
 {
-  "version": "0.41.0",
-  "design": { "worldWidth": 30, "worldDepth": 19, "baseResolution": [1920, 864], "cameraPitchDegrees": 51, "cameraYawDegrees": -8, "cameraFov": 34 },
-  "quality": {
-    "Ultra": { "pixelRatioCap": 3, "shadowMapSize": 4096, "terrainSegments": 112, "foliageDensity": 1.7, "bloom": 1.25, "ssao": true, "dprScale": 1, "maxLights": 10 },
-    "High": { "pixelRatioCap": 2.25, "shadowMapSize": 2048, "terrainSegments": 80, "foliageDensity": 1.0, "bloom": 1.0, "ssao": true, "dprScale": 0.85, "maxLights": 7 },
-    "Medium": { "pixelRatioCap": 1.5, "shadowMapSize": 1024, "terrainSegments": 48, "foliageDensity": 0.55, "bloom": 0.65, "ssao": false, "dprScale": 0.72, "maxLights": 4 }
+  "version": "0.50.0",
+  "design": {
+    "worldWidth": 30,
+    "worldDepth": 19,
+    "baseResolution": [
+      1920,
+      864
+    ],
+    "cameraPitchDegrees": 51,
+    "cameraYawDegrees": -8,
+    "cameraFov": 34
   },
-  "economy": { "startingEssence": 220, "killReward": 12, "waveClearBase": 35, "waveClearPerWave": 4, "earlyCallBonus": 15, "interestRate": 0.04, "interestCap": 40, "sellRefund": 0.65, "upgradeMultiplier": 1.52 },
-  "difficulty": { "heartrootHealth": 20, "enemyHealthPerWave": 0.16, "enemySpeedPerWave": 0.025, "spawnInterval": 1.25, "bossEvery": 5 },
-  "performance": { "targetFps": 60, "fallbackBelowFps": 30, "fallbackSeconds": 5, "enableAdaptiveQuality": true },
-  "audio": { "master": 0.7, "music": 0.35, "effects": 0.65, "ambient": 0.3 }
+  "quality": {
+    "Ultra": {
+      "pixelRatioCap": 3,
+      "shadowMapSize": 2048,
+      "terrainSegments": 112,
+      "foliageDensity": 1.7,
+      "bloom": 0.95,
+      "ssao": true,
+      "ssaoScale": 0.62,
+      "dprScale": 0.9,
+      "maxDynamicLights": 2,
+      "lightShaftCount": 4
+    },
+    "High": {
+      "pixelRatioCap": 2.25,
+      "shadowMapSize": 1536,
+      "terrainSegments": 80,
+      "foliageDensity": 1,
+      "bloom": 0.78,
+      "ssao": false,
+      "ssaoScale": 0.5,
+      "dprScale": 0.9,
+      "maxDynamicLights": 2,
+      "lightShaftCount": 3
+    },
+    "Medium": {
+      "pixelRatioCap": 1.6,
+      "shadowMapSize": 1024,
+      "terrainSegments": 48,
+      "foliageDensity": 0.55,
+      "bloom": 0.58,
+      "ssao": false,
+      "ssaoScale": 0.5,
+      "dprScale": 0.82,
+      "maxDynamicLights": 1,
+      "lightShaftCount": 2
+    }
+  },
+  "economy": {
+    "startingEssence": 220,
+    "killReward": 12,
+    "waveClearBase": 35,
+    "waveClearPerWave": 4,
+    "earlyCallBonus": 15,
+    "interestRate": 0.04,
+    "interestCap": 40,
+    "sellRefund": 0.65,
+    "upgradeMultiplier": 1.52
+  },
+  "difficulty": {
+    "heartrootHealth": 20,
+    "enemyHealthPerWave": 0.16,
+    "enemySpeedPerWave": 0.025,
+    "spawnInterval": 1.25,
+    "bossEvery": 5
+  },
+  "performance": {
+    "targetFps": 60,
+    "fallbackBelowFps": 30,
+    "fallbackSeconds": 5,
+    "enableAdaptiveQuality": true,
+    "enableDynamicResolution": true,
+    "drsMinimumScale": 0.68,
+    "drsDownFrameMs": 18.5,
+    "drsUpFrameMs": 14,
+    "drsDownFrames": 75,
+    "drsUpFrames": 210,
+    "maxDamageNumbers": 48,
+    "maxEnemyHealthBars": 256
+  },
+  "audio": {
+    "master": 0.7,
+    "music": 0.35,
+    "effects": 0.65,
+    "ambient": 0.3
+  }
 }

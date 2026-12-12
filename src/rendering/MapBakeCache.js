@@ -10,10 +10,10 @@ function hashText(value){
 
 export class MapBakeCache{
  constructor(){this.dbPromise=null}
- keyFor(map,margin=8){
-  const stable={version:MAP_BAKE_VERSION,id:map.id,chapter:map.chapter,size:map.size,paths:map.paths,
-   slots:map.buildSlots,decor:map.decor,terrain:map.terrain,margin};
-  return 'map-bake-v'+MAP_BAKE_VERSION+'-'+map.id+'-'+hashText(JSON.stringify(stable));
+ keyFor(map,margin=8,bakeVersion=MAP_BAKE_VERSION){
+  const stable={version:bakeVersion,id:map.id,chapter:map.chapter,size:map.size,paths:map.paths,
+   slots:map.buildSlots,decor:map.decor,terrain:map.terrain,lighting:map.lighting,spawn:map.spawn,exit:map.exit,margin};
+  return 'map-bake-v'+bakeVersion+'-'+map.id+'-'+hashText(JSON.stringify(stable));
  }
  open(){
   if(!('indexedDB'in window))return Promise.resolve(null);
@@ -39,12 +39,12 @@ export class MapBakeCache{
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.94));
   if(!blob)return false;
   return new Promise(resolve=>{
-   const request=db.transaction(STORE,'readwrite').objectStore(STORE).put({blob,createdAt:Date.now(),version:MAP_BAKE_VERSION},key);
+   const request=db.transaction(STORE,'readwrite').objectStore(STORE).put({blob,createdAt:Date.now(),version:bakeVersion},key);
    request.onsuccess=()=>resolve(true);request.onerror=()=>resolve(false);
   });
  }
- async getOrCreate(map,margin,bake){
-  const key=this.keyFor(map,margin),cached=await this.read(key);
+ async getOrCreate(map,margin,bake,bakeVersion=MAP_BAKE_VERSION){
+  const key=this.keyFor(map,margin,bakeVersion),cached=await this.read(key);
   if(cached)return {image:cached,key,cached:true};
   const canvas=await bake();
   await this.write(key,canvas);

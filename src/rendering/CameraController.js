@@ -149,6 +149,7 @@ export class CameraController {
   }
 
   computeTargetLimits() {
+    this.positionCamera();
     const f = this.projectCorners({minX:0,maxX:0,minZ:0,maxZ:0,width:0,depth:0});
     this.targetLimits.minX = this.bounds.minX - f.minX;
     this.targetLimits.maxX = this.bounds.maxX - f.maxX;
@@ -321,10 +322,9 @@ export class CameraController {
           for(const tz of [this.targetLimits.minZ,this.targetLimits.maxZ]){
             this.target.set(tx,0,tz);this.positionCamera();const f=this.projectCorners({minX:0,maxX:0,minZ:0,maxZ:0,width:0,depth:0});
             for(let i=0;i<4;i++){
-              const worldX=this.target.x+[f.minX,f.maxX][i===0||i===3?0:1];
-              const worldZ=this.target.z+[f.minZ,f.maxZ][i<2?0:1];
-              if(worldX<this.bounds.minX-.02||worldX>this.bounds.maxX+.02||worldZ<this.bounds.minZ-.02||worldZ>this.bounds.maxZ+.02)
-                throw new Error('Camera world-shell bounds test failed at aspect '+aspect+' zoom '+zoom);
+              const corner=this.cornerHits[i];
+              if(corner.x<this.bounds.minX-.02||corner.x>this.bounds.maxX+.02||corner.z<this.bounds.minZ-.02||corner.z>this.bounds.maxZ+.02)
+                throw new Error('Camera world-shell bounds test failed at aspect '+aspect+' zoom '+zoom+' target '+tx+','+tz+' corner '+i);
             }
           }
         }

@@ -198,7 +198,7 @@ export class Render2DFixed extends RenderBackend{
   ctx.globalAlpha=1;
  }
  drawWard(tower){
-  const p=this.mapToScreen(tower.model.position.x,tower.model.position.z),unit=this.mapRect.width/this.worldW;
+  const p=this.mapToScreen(tower.position.x,tower.position.z),unit=this.mapRect.width/this.worldW;
   const size=unit*2.9*(tower.level===3?1.1:tower.level===2?1.05:1),ctx=this.ctx,sprite=this.wardTexture(tower.def.id,tower.level);
   ctx.save();ctx.fillStyle='#07150c99';ctx.beginPath();ctx.ellipse(p.x,p.y+size*.35,size*.52,size*.2,0,0,Math.PI*2);ctx.fill();
   if(tower===this.session.selectedTower){
@@ -244,7 +244,7 @@ export class Render2DFixed extends RenderBackend{
   const s=this.session;
   if(s){
    this.drawList.length=0;
-   for(let i=0;i<s.towers.length;i++){const t=s.towers[i];t._fvSortY=t.model.position.z;this.drawList.push(t)}
+   for(let i=0;i<s.towers.length;i++){const t=s.towers[i];t._fvSortY=t.position.z;this.drawList.push(t)}
    for(let i=0;i<s.enemies.length;i++){const e=s.enemies[i];e._fvSortY=e.position.z;this.drawList.push(e)}
    this.drawList.sort(this.sortEntities);
    for(let i=0;i<this.drawList.length;i++){const item=this.drawList[i];if(item.slot!==undefined&&item.model)this.drawWard(item);else if(item.position&&item.def)this.drawEnemy(item,time)}

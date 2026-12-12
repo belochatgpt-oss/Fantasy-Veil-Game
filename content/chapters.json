@@ -1,0 +1,4 @@
+{
+  "1":{"id":1,"name":"The Veilbound Grove","map":"veiled-grove","story":"chapter-01","boss":"boss","bossName":"The Hollow Regent","waveCount":20,"unlockAfter":null},
+  "2":{"id":2,"name":"The Skywater Ruins","map":"skywater-ruins","story":"chapter-02","boss":"boss","bossName":"The Hollow Regent","waveCount":20,"unlockAfter":1}
+}

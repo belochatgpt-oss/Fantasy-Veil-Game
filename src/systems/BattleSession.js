@@ -73,7 +73,7 @@ export class BattleSession{
  spawnEnemy(def,wave,pathId=null){
   const candidates=def.lane==='air'?this.airPaths:this.groundPaths;let path=null;if(pathId){for(let i=0;i<candidates.length;i++)if(candidates[i].id===pathId){path=candidates[i];break}}if(!path)path=this.rng.pick(candidates.length?candidates:this.world.pathCurves);
   const difficulty=1+(wave-1)*this.config.difficulty.enemyHealthPerWave;
-  const model=this.enemyFactory.create(def,def.id==='boss'?1.12:1);const start=path.curve.getPointAt(0);model.position.copy(start);model.position.y+=.08;this.world.scene.add(model);
+  const model=this.enemyFactory.create(def,def.id==='boss'?1.12:1);const start=path.curve.getPointAt(0);model.position.copy(start);model.position.y+=.08;
   const enemy={id:Math.random().toString(36).slice(2),def,model,path,pathLength:path.curve.getLength(),progress:0,hp:def.health*difficulty,maxHp:def.health*difficulty,speed:(def.speed||1)*this.config.difficulty.enemySpeedPerWave*0+2.0*(def.speed||1)*(1+(wave-1)*this.config.difficulty.enemySpeedPerWave),air:def.lane==='air',statuses:new Map(),dead:false,reached:false,position:model.position,supportTimer:4,phase:1};
   this.enemies.push(enemy);this.events.emit('onEnemySpawned',{enemyId:def.id,enemy,wave});return enemy;
  }

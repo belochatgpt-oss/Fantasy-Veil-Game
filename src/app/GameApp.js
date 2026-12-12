@@ -147,31 +147,31 @@ export class GameApp{
   if(!this.session||this.session.paused||this.session.gameOver)return;
   const mode=this.renderModes?.mode||'free25d';
   if(mode==='fixed2d'){
-   const point=this.renderModes.screenToWorld(event.clientX,event.clientY);if(!point)return;
-   let nearestSlot=null,slotDistance=1.35*1.35;
-   for(let i=0;i<this.world.slots.length;i++){
-    const slot=this.world.slots[i],dx=slot.position.x-point.x,dz=slot.position.z-point.z,d=dx*dx+dz*dz;
-    if(d<slotDistance){nearestSlot=slot;slotDistance=d}
-   }
-   if(nearestSlot){
-    if(!nearestSlot.userData.occupied){const ok=this.session.placeWard(nearestSlot.userData.slot,this.currentBuildTower);if(!ok)this.ui.toast('UNABLE TO PLACE THIS WARD');this.ui.refreshHUD();return}
-   }
-   let nearestTower=null,towerDistance=1.2*1.2;
-   for(let i=0;i<this.session.towers.length;i++){
-    const tower=this.session.towers[i],dx=tower.position.x-point.x,dz=tower.position.z-point.z,d=dx*dx+dz*dz;
-    if(d<towerDistance){nearestTower=tower;towerDistance=d}
-   }
-   if(nearestTower){this.session.selectTower(nearestTower);this.ui.showTower(nearestTower);return}
-   this.session.selectTower(null);this.ui.showTower(null);return;
+   if(!this.renderModes.fixed.consumeTap())return;
+  }else if(this.renderer.lastGestureMoved){
+   this.renderer.lastGestureMoved=false;return;
   }
-  if(this.renderer.lastGestureMoved){this.renderer.lastGestureMoved=false;return}
-  const slotHits=this.renderer.pick(event,this.world.slotHitObjects||[]);
-  if(slotHits.length){
-   const slot=slotHits[0].object.userData.slotGroup;
-   if(slot&&!slot.userData.occupied){const ok=this.session.placeWard(slot.userData.slot,this.currentBuildTower);if(!ok)this.ui.toast('UNABLE TO PLACE THIS WARD');this.ui.refreshHUD();return}
+  const point=this.renderModes?.screenToWorld(event.clientX,event.clientY);
+  if(!point)return;
+
+  // Both render backends resolve taps in the same simulation world coordinates.
+  let nearestSlot=null,slotDistance=1.7*1.7;
+  for(let i=0;i<this.world.slots.length;i++){
+   const slot=this.world.slots[i],dx=slot.position.x-point.x,dz=slot.position.z-point.z,d=dx*dx+dz*dz;
+   if(d<slotDistance){nearestSlot=slot;slotDistance=d}
   }
-  const towerRoots=this.session.towers.map(t=>t.model),hits=this.renderer.pick(event,towerRoots);
-  if(hits.length){let object=hits[0].object;while(object&&object.userData.kind!=='ward')object=object.parent;if(object){const tower=this.session.towers.find(t=>t.model===object);this.session.selectTower(tower);this.ui.showTower(tower);return}}
+  if(nearestSlot&&!nearestSlot.userData.occupied){
+   const ok=this.session.placeWard(nearestSlot.userData.slot,this.currentBuildTower);
+   if(!ok)this.ui.toast('UNABLE TO PLACE THIS WARD');
+   this.ui.refreshHUD();return;
+  }
+
+  let nearestTower=null,towerDistance=1.65*1.65;
+  for(let i=0;i<this.session.towers.length;i++){
+   const tower=this.session.towers[i],dx=tower.position.x-point.x,dz=tower.position.z-point.z,d=dx*dx+dz*dz;
+   if(d<towerDistance){nearestTower=tower;towerDistance=d}
+  }
+  if(nearestTower){this.session.selectTower(nearestTower);this.ui.showTower(nearestTower);return}
   this.session.selectTower(null);this.ui.showTower(null);
  }
  debugSpawn(){if(this.session){const def=this.registry.enemy('brute');this.session.spawnEnemy(def,this.session.wave+1);this.session.waves.active++;this.ui.toast('DEBUG · ROOTBOUND BRUTE SPAWNED')}}

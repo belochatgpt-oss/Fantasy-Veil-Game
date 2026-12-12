@@ -19,5 +19,5 @@ export class EnemyFactory{
  }
  setHealth(group,ratio){const c=group.userData.healthCanvas,ctx=c.getContext('2d');ctx.clearRect(0,0,128,24);ctx.fillStyle='#0b130f';ctx.fillRect(0,0,128,24);ctx.fillStyle=ratio>.55?'#8fdfa0':ratio>.25?'#e7c87e':'#dd8b78';ctx.fillRect(3,3,122*Math.max(0,ratio),18);ctx.strokeStyle='#f1e4c3';ctx.lineWidth=2;ctx.strokeRect(1,1,126,22);group.userData.healthTexture.needsUpdate=true}
  update(group,dt,time,walking=true){const u=group.userData;u.elapsed+=dt;const bob=Math.sin(time*.008+group.id)*.045;u.core.position.y=.72+bob;if(u.armor)u.armor.rotation.y+=dt*.25;if(u.halo)u.halo.rotation.z+=dt*.5;if(u.wings)u.wings.forEach((w,i)=>{w.rotation.z=Math.sin(time*.018+i)*.45});}
- dispose(group){group.userData.healthTexture?.dispose();this.scene.remove(group)}
+ dispose(group){group.userData.healthTexture?.dispose();group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material!==this.materials.skin&&o.material!==this.materials.armor&&o.material!==this.materials.wing){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}});this.scene.remove(group)}
 }

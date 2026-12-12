@@ -76,7 +76,7 @@ export class DioramaWorld{
   const w=this.map.size.width,d=this.map.size.depth,seg=this.q.terrainSegments;
   const geo=new THREE.PlaneGeometry(w,d,seg,Math.max(32,Math.floor(seg*d/w)));geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position;for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,this.heightAt(x,z))}
-  geo.computeVertexNormals();const top=new THREE.Mesh(geo,this.materials.grass);top.receiveShadow=true;top.castShadow=true;this.root.add(top);
+  geo.computeVertexNormals();const top=new THREE.Mesh(geo,this.materials.grass);top.receiveShadow=true;top.castShadow=false;this.root.add(top);
 
   const soil=mesh(new THREE.BoxGeometry(w+.06,.18,d+.06),this.materials.dirt,this.root,[0,-.16,0]);soil.scale.y=.3;soil.visible=false;
  }
@@ -194,7 +194,7 @@ export class DioramaWorld{
    }
   }
   trunks.count=trunkIndex;branches.count=branchIndex;crowns.count=crownIndex;
-  for(const inst of [trunks,branches,crowns]){inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;inst.castShadow=kind==='rock';inst.receiveShadow=false;this.groups.decor.add(inst)}
+  for(const inst of [trunks,branches,crowns]){inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;inst.castShadow=inst===trunks;inst.receiveShadow=inst===trunks;this.groups.decor.add(inst)}
  }
  makeTree(x,z,s){
   const y=this.heightAt(x,z),tree=new THREE.Group();tree.position.set(x,y,z);tree.scale.setScalar(s);this.groups.decor.add(tree);
@@ -237,5 +237,14 @@ export class DioramaWorld{
   for(let i=0;i<this.water.length;i++){const m=this.water[i];if(m.material.normalMap)m.material.normalMap.offset.x=(time*.000018)*(i?1:-1);m.position.y=-.06+Math.sin(time*.001+i)*.018}
   if(this.openWater){if(this.openWater.material.normalMap)this.openWater.material.normalMap.offset.x=time*.000009;this.openWater.position.y=-4.35+Math.sin(time*.00045)*.018}
  }
- dispose(){this.scene.remove(this.root);this.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}
+ dispose(){
+  this.scene.remove(this.root);
+  const geometries=new Set(),materials=new Set();
+  this.root.traverse(o=>{
+   if(o.geometry)geometries.add(o.geometry);
+   if(o.material){if(Array.isArray(o.material))for(const material of o.material)materials.add(material);else materials.add(o.material)}
+  });
+  for(const geometry of geometries)geometry.dispose();
+  for(const material of materials)material.dispose();
+ }
 }

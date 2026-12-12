@@ -1,0 +1,5 @@
+{
+  "verdantBolt":{"id":"verdantBolt","name":"Verdant Bolt","speed":10,"radius":0.12,"trail":"leaf-spark","impact":"pollen-burst","color":"#9fe1ae","damageType":"nature"},
+  "sunwellFlare":{"id":"sunwellFlare","name":"Sunwell Flare","speed":8,"radius":0.18,"trail":"ember-ribbon","impact":"radiant-ring","color":"#ffdc8b","damageType":"radiant","splashRadius":2.1},
+  "aetherShard":{"id":"aetherShard","name":"Aether Shard","speed":13,"radius":0.14,"trail":"violet-streak","impact":"arcane-fracture","color":"#b7a6ff","damageType":"arcane","piercing":true}
+}

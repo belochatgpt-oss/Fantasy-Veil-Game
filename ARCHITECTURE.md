@@ -1,27 +1,83 @@
-# Architecture — Fantasy Veil 0.51
+# Architecture — Fantasy Veil 0.60
 
-- src/main.js: module entry point and boot failure display.
-- src/app/GameApp.js: lifecycle orchestration and integration.
-- src/core/: event bus, finite state machine, seeded random, fixed-step loop, behavior registry and object pool.
-- src/rendering/: Three.js renderer, procedural PBR map factory, raised diorama, and procedural ward/enemy model builders.
-- src/systems/: wave director, battle simulation, status effects, abilities, progression and audio.
-- src/content/: validated JSON registry and map loader.
-- content/: balance, quality, units, ward definitions, statuses, abilities, map data, and localization.
-- src/ui/: responsive menu, map atlas, codex, settings and battle HUD.
-- src/persistence/: IndexedDB with localStorage fallback.
+## File map
 
-## Runtime flow
+- `src/main.js`: boot entry and readable startup failures.
+- `src/app/GameApp.js`: application lifecycle, shared BattleSession, map loading, profile settings and live camera switching.
+- `src/core/`: event bus, state machine, fixed-step loop, seeded random, behavior registry and object pool.
+- `src/systems/BattleSession.js`: simulation for enemies, Wards, projectiles, HP, cooldowns, status effects, targeting, Essence and waves.
+- `src/rendering/RenderBackend.js`: common presentation contract.
+- `src/rendering/Render25D.js`: adapter for the existing Three.js renderer.
+- `src/rendering/Render2DFixed.js`: fixed Canvas2D renderer, map-bake consumer, y-sorted units and sprite atlas consumer.
+- `src/rendering/RenderModeManager.js`: active-backend selection, crossfade, resize/input delegation and profiler routing.
+- `src/rendering/CameraController.js`: ground-plane pointer projection, corner-based bounds, inertia and limited free-camera orbit.
+- `src/rendering/DioramaWorld.js`: generated playable zone, continuous terrain shell, instanced forest wall and distant mountains.
+- `src/rendering/MapBakeCache.js`: map-data/version keyed IndexedDB map-bake cache.
+- `src/rendering/SpriteAtlas.js`: MaxRects sprite packing and IndexedDB atlas cache.
+- `src/rendering/Renderer3D.js`, `TextureFactory.js`, `WardFactory.js`, `EnemyFactory.js`: Three.js renderer and detailed 2.5D visuals.
+- `src/content/`, `content/`: JSON registry for maps, units, Wards, wave groups, abilities, statuses, story and balance.
+- `src/ui/UIController.js`: shared menus, HUD, camera mode selector and profiler controls.
+- `src/persistence/SaveManager.js`: IndexedDB profile persistence with localStorage fallback.
 
-Boot → content validation → WebGL2 / Three.js renderer → procedural texture generation → map loader → Menu → Map Select → Loadout → Playing ↔ Paused → Result.
+## Presentation and simulation separation
 
-The simulation runs at a fixed 60 Hz with interpolated rendering. The camera is orthographic and controlled by CameraController: one-finger ground-plane pan, continuous two-finger pinch zoom, twist yaw, vertical pitch, and map-bound clamping. Distant ocean and islet scenery provide a designed boundary. The map is a raised floating island with height-varied terrain, multiple spline lanes, build-slot bonuses, and instanced detail.
+The simulation is created once and is owned by `GameApp`. `RenderModeManager` creates both presentations and switches the active one without recreating the BattleSession. The simulation tick is not tied to the selected view.
 
-## Renderer contract
+`BattleSession` stores independent world positions for enemies, towers and projectile records. In 2.5D mode, the positions are copied into Three.js model transforms and Ward/enemy visual batches are updated. In fixed 2D mode, combat continues using the same positions, targeting, movement, damage, statuses, ability cooldowns and wave director; 3D-only animation, health-bar and projectile-instance uploads are skipped.
 
-Three.js is pinned to 0.180.0 through one import map, including its addons. The renderer uses WebGL2, ACES filmic tonemapping, PCF-soft shadows, SSAO, bloom, vignette, and subtle tilt-shift finish. It applies DPR, dynamic-resolution thresholds, shadow settings, light limits, and post-processing quality from content/config.json. EffectComposer pixel ratio is synchronized with WebGLRenderer.
+The common backend contract is:
+- `init(map, world, session)`
+- `resize()`
+- `syncEntities(session)`
+- `renderFrame(delta, time, session)`
+- `screenToWorld(clientX, clientY)`
+- `worldToScreen(x, z)`
+- `dispose()`
 
-The first launch needs a network connection to retrieve Three.js from jsDelivr. The service worker caches same-origin app modules and caches the pinned Three.js modules at runtime after a successful fetch. The game page reports a readable error if WebGL2 or Three.js cannot be loaded.
+The 2D backend uses its own canvas, while the Three.js backend remains warm. The switch fades one canvas out and the other in; the HUD remains above both canvases and is shared.
 
-## Performance contract
+## Camera math and world shell
 
-Repeated environment props, foam, light shafts, and enemy health bars use InstancedMesh. Projectiles use scalar integration, damage numbers are pooled, target selection scans without filter/sort arrays, and the simulation avoids cloned entity arrays. Dynamic resolution adjusts the 3D render buffer while keeping DOM UI at native resolution. The in-game profiler records browser-exposed timing and renderer statistics; Android performance targets still require device measurements.
+The free camera is orthographic. After each resize, the controller:
+1. Updates the camera frustum for the current aspect ratio.
+2. Places the camera from the current target, yaw and pitch.
+3. Casts rays through NDC corners `(-1,-1)`, `(1,-1)`, `(1,1)`, `(-1,1)`.
+4. Intersects each ray with the ground plane.
+5. Derives feasible target intervals from the min/max projected corner offsets and the configured world-shell bounds.
+6. Derives the minimum legal zoom from the unit-zoom ground footprint divided by world width/depth.
+7. Clamps pan and re-evaluates after zoom, pitch, rotation or viewport changes.
+
+This conservative projected footprint means the camera can explore the full shell but cannot reveal the terrain boundary. The terrain is larger than the legal camera envelope by `worldShell.terrainBuffer`.
+
+The optional browser test URL is:
+
+`?cameraBoundsTest=1`
+
+It sweeps 16:9, 19.5:9, 21:9 and 4:3, three zoom levels, and all feasible target rectangle corners. It checks the four actual ground-plane ray intersections against the shell bounds. It runs during boot and logs a table to the browser console; it does not run in ordinary play.
+
+## World generation
+
+The authored map JSON defines the playable zone: spline paths, build slots, spawn/exit, decor density, terrain preset and lighting. `DioramaWorld` adds a shell computed from the playable map dimensions plus `worldShell.margin` and `worldShell.terrainBuffer`. Its forest wall and mountain ring use InstancedMesh; shell props do not add independent lights or shadow casters. The island's old exposed box slab is removed; terrain is extended over the shell.
+
+## Fixed 2D renderer
+
+Canvas2D is used rather than adding a second WebGL renderer/context. The map baker draws the static ground, path network, forest backdrop, ruins, build sockets, flowers and Heartroot marker into a 3072-pixel-wide image. Its cache key includes:
+- map ID, chapter, size and terrain
+- paths, build slots, decor zones, lighting, spawn and exit
+- world-frame margin
+- the configured `cameraModes.bakeVersion`
+
+Dynamic enemy and Ward art is generated by registry ID, then packed into a MaxRects atlas. The atlas cache key includes the sprite bake version and unit/Ward IDs. The fixed renderer fits the entire image inside a letterboxed viewport with preserved aspect ratio; the background and painted frame fill the rest of the screen. It draws only live Wards, enemies, projectiles, effects and damage labels over the static map image.
+
+The current unit sprites are procedural 2D fallback illustrations. The system does not yet render the original 3D mesh builders into 8/16-direction animation sheets. Adding a new registry unit creates a fallback sprite and atlas frame automatically; a distinctive custom look currently needs a sprite recipe.
+
+## Save and mode selection
+
+The chosen camera mode is saved to `profile.settings.cameraMode` and to localStorage key `fantasy-veil-camera-mode`. Old profiles merge with default settings and start in `free25d`. The UI selection and quick HUD button call `GameApp.setCameraMode`; the active Expedition and BattleSession are not reset.
+
+## Performance and trade-offs
+
+- In 2.5D, the existing WebGL2 renderer, instancing, dynamic resolution, shadows and post-processing remain active.
+- In fixed 2D, the static map is one cached image and unit sprites come from one atlas. Canvas2D does not expose a directly comparable WebGL draw-call metric; its profiler reports FPS, frame interval, canvas operations, sprite count and atlas size.
+- The inactive Three.js world is kept warm for immediate switching. This retains GPU memory while in 2D mode; a future low-memory option could dispose/recreate the backend on demand.
+- No 2–3× or 60/90/120 FPS gain is claimed before a same-device measurement.

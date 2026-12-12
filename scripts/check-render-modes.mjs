@@ -52,7 +52,7 @@ assert(world.includes('buildShellForest()'), 'Decorative forest shell must be ge
 
 const battle = read('src/systems/BattleSession.js');
 assert(battle.includes('position:model.position.clone()'), 'Ward simulation positions must be independent from model transforms');
-assert(battle.includes('position,path,pathLength'), 'Enemy simulation record must store an independent position');
+assert(battle.includes('position,path,pathLength') || /reached:false,position,supportTimer/.test(battle), 'Enemy simulation record must store an independent position');
 assert(battle.includes("if(this.renderMode!=='fixed2d')e.model.position.copy(e.position)"), '3D enemy model must be a presentation of simulation positions');
 assert(battle.includes("if(this.renderMode!=='fixed2d')this.enemyFactory.updateHealthBars()"), 'Inactive 3D backend work must be skipped in fixed mode');
 assert(battle.includes("if(this.renderMode==='fixed2d')"), 'Fixed mode needs logical effects and damage numbers');

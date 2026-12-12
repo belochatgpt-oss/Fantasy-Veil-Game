@@ -1,9 +1,9 @@
 export class UIController{
- constructor(app,registry,events){this.app=app;this.registry=registry;this.events=events;this.el=id=>document.getElementById(id);this.bind();this.buildWardCards();this.events.on('onEssenceChanged',()=>this.refreshHUD());this.events.on('onTowerSelected',e=>this.showTower(e.tower));this.events.on('onTowerBuilt',()=>this.toast('WARD AWAKENED'));this.events.on('onTowerUpgraded',e=>this.toast('WARD UPGRADED · TIER '+e.level));this.events.on('onWaveStart',e=>{this.refreshHUD();this.toast('WAVE '+e.wave+' · THE RIFT STIRS')});this.events.on('onWaveClear',e=>{this.refreshHUD();this.toast('WAVE CLEARED · +'+e.reward+' ESSENCE')});this.events.on('onAbilityCast',e=>this.toast(e.definition.name+' AWAKENED'));this.events.on('onExpeditionEnd',e=>this.showResult(e));this.events.on('onHeartrootDamaged',()=>this.refreshHUD());this.events.on('onBestiaryDiscovered',()=>this.toast('NEW FIELD CODEX ENTRY'))}
+ constructor(app,registry,events){this.app=app;this.registry=registry;this.events=events;this.el=id=>document.getElementById(id);this.subReturnsToGame=false;this.bind();this.buildWardCards();this.events.on('onEssenceChanged',()=>this.refreshHUD());this.events.on('onTowerSelected',e=>this.showTower(e.tower));this.events.on('onTowerBuilt',()=>this.toast('WARD AWAKENED'));this.events.on('onTowerUpgraded',e=>this.toast('WARD UPGRADED · TIER '+e.level));this.events.on('onWaveStart',e=>{this.refreshHUD();this.toast('WAVE '+e.wave+' · THE RIFT STIRS')});this.events.on('onWaveClear',e=>{this.refreshHUD();this.toast('WAVE CLEARED · +'+e.reward+' ESSENCE')});this.events.on('onAbilityCast',e=>this.toast(e.definition.name+' AWAKENED'));this.events.on('onExpeditionEnd',e=>this.showResult(e));this.events.on('onHeartrootDamaged',()=>this.refreshHUD());this.events.on('onBestiaryDiscovered',()=>this.toast('NEW FIELD CODEX ENTRY'))}
  bind(){
   this.el('new-expedition').onclick=()=>this.showScreen('maps');
   this.el('continue-expedition').onclick=()=>this.app.continueExpedition();
-  this.el('sub-back').onclick=()=>this.showMenu();
+  this.el('sub-back').onclick=()=>{if(this.subReturnsToGame){this.subReturnsToGame=false;this.app.resume();this.enterGame()}else this.showMenu()};
   this.el('pause-button').onclick=()=>this.app.pause();
   this.el('resume-game').onclick=()=>this.app.resume();
   this.el('pause-to-menu').onclick=()=>this.app.returnToMenu();
@@ -56,6 +56,10 @@ export class UIController{
   this.app.state.set('Menu',true);this.el('menu-screen').hidden=false;this.el('sub-screen').hidden=true;this.el('hud-top').hidden=true;this.el('ward-bar').hidden=true;this.el('wave-preview').hidden=true;this.el('ability-tray').hidden=true;this.el('tower-context').hidden=true;this.el('pause-screen').hidden=true;this.el('result-screen').hidden=true;this.el('continue-expedition').hidden=!this.app.hasSave;this.el('orientation-screen').hidden=true;this.el('dialogue-box').hidden=true;
  }
  showScreen(name){
+  if(name==='settings'&&(this.app.state.current==='Playing'||this.app.state.current==='Paused')){
+   this.subReturnsToGame=true;
+   if(this.app.state.current==='Playing'){this.app.session.paused=true;this.app.state.set('Paused',true)}
+  }else this.subReturnsToGame=false;
   const nextState=({maps:'MapSelect',codex:'Codex',talents:'Talents',settings:'Settings',howto:'HowTo'})[name];if(nextState&&this.app.state.can(nextState))this.app.state.set(nextState);
   this.el('menu-screen').hidden=true;this.el('sub-screen').hidden=false;const host=this.el('sub-content');host.innerHTML='';
   if(name==='maps'){
@@ -76,7 +80,7 @@ export class UIController{
   else if(name==='settings'){host.innerHTML='<p class="eyebrow">REALM PREFERENCES</p><h2>SETTINGS</h2><div class="setting-row"><label for="quality-select">RENDER QUALITY</label><select id="quality-select"><option>Ultra</option><option>High</option><option>Medium</option></select></div><div class="setting-row"><label for="volume-master">MASTER VOLUME</label><input id="volume-master" type="range" min="0" max="1" step=".05"></div><div class="setting-row"><label for="volume-music">MUSIC</label><input id="volume-music" type="range" min="0" max="1" step=".05"></div><div class="setting-row"><label for="volume-ambient">AMBIENT</label><input id="volume-ambient" type="range" min="0" max="1" step=".05"></div><div class="setting-row"><label for="volume-effects">SOUND EFFECTS</label><input id="volume-effects" type="range" min="0" max="1" step=".05"></div><div class="setting-row"><span>FULLSCREEN</span><button id="fullscreen-toggle">ENTER</button></div><div class="setting-row"><span>LANDSCAPE ORIENTATION</span><button id="orientation-toggle">REQUEST</button></div><p>Ultra uses the highest requested render resolution, detailed shadows and all available post-processing. Lower quality if the device becomes hot or the frame rate drops.</p>';
    const settings=this.app.profile.settings||{};this.el('quality-select').value=settings.quality||'Ultra';['master','music','ambient','effects'].forEach(key=>{const e=this.el('volume-'+key);e.value=this.app.audio.volumes[key]??.5;e.oninput=()=>this.app.audio.setVolume(key,Number(e.value))});this.el('quality-select').onchange=e=>this.app.setQuality(e.target.value);this.el('fullscreen-toggle').onclick=()=>this.app.fullscreen();this.el('orientation-toggle').onclick=()=>this.app.lockLandscape()}
   else host.innerHTML='<p class="eyebrow">FANTASY VEIL</p><h2>BEYOND THE VEIL</h2><p>A living enchanted grove, an ancient Heartroot, and an expanding world of lore and Expeditions.</p>';
-  this.el('sub-back').textContent='← REALM MENU';
+  this.el('sub-back').textContent=this.subReturnsToGame?'← RETURN TO EXPEDITION':'← REALM MENU';
  }
  enterGame(){
   this.el('menu-screen').hidden=true;this.el('sub-screen').hidden=true;this.el('pause-screen').hidden=true;this.el('result-screen').hidden=true;this.el('hud-top').hidden=false;this.el('ward-bar').hidden=false;this.el('wave-preview').hidden=false;this.el('ability-tray').hidden=false;this.el('tower-context').hidden=true;this.refreshHUD();this.renderPreview();this.checkOrientation();

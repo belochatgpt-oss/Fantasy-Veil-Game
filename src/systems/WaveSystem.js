@@ -15,7 +15,7 @@ export class WaveSystem{
  }
  update(dt,spawn){
   if(!this.running)return;this.timer-=dt;
-  if(this.queue.length&&this.timer<=0){const g=this.queue.find(x=>x.remaining>0);if(g){const def=this.enemyDefs[g.enemy];if(def){spawn(def,this.wave);g.remaining--;this.active++;this.timer=g.interval}if(g.remaining<=0&&this.queue.every(x=>x.remaining<=0))this.queue=[]}else this.queue=[]}
+  if(this.queue.length&&this.timer<=0){let g=null;for(let i=0;i<this.queue.length;i++){if(this.queue[i].remaining>0){g=this.queue[i];break}}if(g){const def=this.enemyDefs[g.enemy];if(def){spawn(def,this.wave);g.remaining--;this.active++;this.timer=g.interval}if(g.remaining<=0){let exhausted=true;for(let i=0;i<this.queue.length;i++){if(this.queue[i].remaining>0){exhausted=false;break}}if(exhausted)this.queue.length=0}}else this.queue.length=0}
  }
  onEnemyRemoved(){this.active=Math.max(0,this.active-1)}
  checkClear(onClear){if(this.running&&!this.queue.length&&this.active<=0){this.running=false;onClear({wave:this.wave,reward:this.economy.waveClearBase+this.wave*this.economy.waveClearPerWave})}}

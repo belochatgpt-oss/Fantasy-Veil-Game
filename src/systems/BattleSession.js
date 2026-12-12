@@ -8,7 +8,7 @@ export class BattleSession{
  constructor({world,renderer,registry,wardFactory,enemyFactory,events,config,progression}){
   this.world=world;this.map=world.map;this.renderer=renderer;this.registry=registry;this.wardFactory=wardFactory;this.enemyFactory=enemyFactory;this.events=events;this.config=config;this.progression=progression;
   this.rng=new SeededRandom(this.map.chapter*1801+77);this.waves=new WaveSystem(this.map,registry.data.enemies,config.economy,config.difficulty,events);this.status=new StatusSystem(registry.data.statuses,events);this.abilities=new AbilitySystem(registry.data.abilities,this.status,events);
-  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.essence=config.economy.startingEssence;this.heart=config.difficulty.heartrootHealth;this.maxHeart=this.heart;this.speed=1;this.paused=false;this.gameOver=false;this.targetMode='first';this.autoStart=false;this.selectedTower=null;this.abilityCast={};this.elapsed=0;this.lastClear=0;this.kills=0;this.combo=0;this.comboTime=0;this.damageNumbers=[];
+  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.essence=config.economy.startingEssence+(progression?.profile.talents.essenceHarvest||0)*15;this.heart=config.difficulty.heartrootHealth+(progression?.profile.talents.heartrootMemory||0)*2;this.maxHeart=this.heart;this.talentDamage=1+(progression?.profile.talents.wardResonance||0)*.05;this.speed=1;this.paused=false;this.gameOver=false;this.targetMode='first';this.autoStart=false;this.selectedTower=null;this.abilityCast={};this.elapsed=0;this.lastClear=0;this.kills=0;this.combo=0;this.comboTime=0;this.damageNumbers=[];
  }
  get wave(){return this.waves.wave}
  startWave(early=false){
@@ -23,7 +23,7 @@ export class BattleSession{
   const pos=slot.position.clone();pos.y+=.08;const model=this.wardFactory.create(def,pos,slotIndex);
   const bonus=slot.userData.bonus;
   const behaviours=Object.fromEntries(def.behaviors.map(k=>[k,true]));
-  const tower={id:'ward-'+(++this._towerId|| (this._towerId=1)),def,model,slot,slotIndex,level:1,branch:null,range:def.range*(bonus==='high-ground'?1+(slot.userData.data.bonusValue||0):1),damage:def.damage*(bonus==='sacred-stone'?1+(slot.userData.data.bonusValue||0):1),fireRate:def.fireRate,cooldown:.25,behaviours,bonus,cost:def.cost,selected:false,targetMode:this.targetMode};
+  const tower={id:'ward-'+(++this._towerId|| (this._towerId=1)),def,model,slot,slotIndex,level:1,branch:null,range:def.range*(bonus==='high-ground'?1+(slot.userData.data.bonusValue||0):1),damage:def.damage*this.talentDamage*(bonus==='sacred-stone'?1+(slot.userData.data.bonusValue||0):1),fireRate:def.fireRate,cooldown:.25,behaviours,bonus,cost:def.cost,selected:false,targetMode:this.targetMode};
   this.towers.push(tower);this.events.emit('onTowerBuilt',{tower,slot:slot.userData.data,towerId});this.essenceChanged();this.selectTower(tower);return true;
  }
  selectTower(tower){if(this.selectedTower)this.selectedTower.selected=false;this.selectedTower=tower||null;if(tower)tower.selected=true;this.events.emit('onTowerSelected',{tower});}

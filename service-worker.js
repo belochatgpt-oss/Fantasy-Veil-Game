@@ -26,6 +26,7 @@ const OPTIONAL_ASSETS = [
   './src/rendering/Render2DFixed.js',
   './src/rendering/RenderModeManager.js',
   './src/rendering/MapBakeCache.js',
+  './src/rendering/SpriteAtlas.js',
   './src/content/ContentRegistry.js',
   './src/content/MapLoader.js',
   './src/rendering/TextureFactory.js',

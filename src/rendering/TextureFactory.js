@@ -63,23 +63,73 @@ function normalFromHeight(height){
  }
  ctx.putImageData(dst,0,0);return out;
 }
+function packedMaterialField(kind,size){
+ const c=canvas(size),ctx=c.getContext('2d'),image=ctx.createImageData(size,size),data=image.data,rng=seeded(size+kind.length*313);
+ const roughBase=kind==='stone'?.82:kind==='bark'?.86:kind==='grass'?.94:kind==='dirt'?.96:kind==='leaves'?.68:kind==='water'?.24:kind==='gold'?.26:kind==='crystal'?.18:.78;
+ const metalBase=kind==='gold'?.82:kind==='water'?.18:kind==='crystal'?.12:0;
+ for(let i=0;i<data.length;i+=4){
+  const variation=(rng()-.5)*.12;
+  data[i]=244;
+  data[i+1]=Math.round(Math.max(0,Math.min(1,roughBase+variation))*255);
+  data[i+2]=Math.round(Math.max(0,Math.min(1,metalBase+(kind==='gold'?(rng()-.5)*.12:0)))*255);
+  data[i+3]=255;
+ }
+ ctx.putImageData(image,0,0);return c;
+}
 function canvasTexture(c,color=false){
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;if(color)t.colorSpace=THREE.SRGBColorSpace;return t;
 }
 export class TextureFactory{
- constructor(renderer){this.renderer=renderer;this.cache=new Map()}
+ constructor(renderer){this.renderer=renderer;this.cache=new Map();this.emissiveCache=new Map()}
  get(kind,size=1024){
   const key=kind+':'+size;if(this.cache.has(key))return this.cache.get(key);
   const base=textureCanvas(kind,size),height=heightField(kind,size);
-  const maps={map:canvasTexture(base,true),normalMap:canvasTexture(normalFromHeight(height)),roughnessMap:canvasTexture(height),bumpMap:canvasTexture(height),emissiveMap:canvasTexture(emissiveField(kind,size),true)};
-  const max=this.renderer?.capabilities?.getMaxAnisotropy?.()||8;Object.values(maps).forEach(t=>{t.anisotropy=Math.min(16,max)});
+  const orm=canvasTexture(packedMaterialField(kind,size));
+  const maps={map:canvasTexture(base,true),normalMap:canvasTexture(normalFromHeight(height)),roughnessMap:orm,metalnessMap:orm};
+  const max=this.renderer?.capabilities?.getMaxAnisotropy?.()||8;Object.values(maps).forEach(t=>{t.anisotropy=Math.min(12,max);t.generateMipmaps=true});
   this.cache.set(key,maps);return maps;
+ }
+ getEmissive(kind,size=1024){
+  const key=kind+':'+size;if(this.emissiveCache.has(key))return this.emissiveCache.get(key);
+  const texture=canvasTexture(emissiveField(kind,size),true);
+  texture.anisotropy=Math.min(8,this.renderer?.capabilities?.getMaxAnisotropy?.()||8);
+  this.emissiveCache.set(key,texture);return texture;
  }
  material(kind,options={}){
   const maps=this.get(kind,options.resolution||1024);
-  const material=new THREE.MeshPhysicalMaterial({map:maps.map,normalMap:maps.normalMap,roughnessMap:maps.roughnessMap,bumpMap:options.bump===false?null:maps.bumpMap,bumpScale:options.bumpScale??.035,emissiveMap:options.emissive?maps.emissiveMap:null,roughness:options.roughness??.82,metalness:options.metalness??0,clearcoat:options.clearcoat??.08,clearcoatRoughness:.55,normalScale:new THREE.Vector2(.22,.22),color:options.color||0xffffff,emissive:options.emissive||0x000000,emissiveIntensity:options.emissiveIntensity||0,side:options.side||THREE.FrontSide});
-  if(options.wind){material.onBeforeCompile=shader=>{shader.uniforms.uVeilWind={value:0};shader.vertexShader='uniform float uVeilWind;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x += sin(position.y*1.7 + uVeilWind + position.x*1.1) * 0.045 * max(0.0, position.y);');material.userData.windShader=shader};material.customProgramCacheKey=()=> 'veil-wind-v1'}
+  const physical=options.physical??(['gold','crystal','water'].includes(kind));
+  const Material=physical?THREE.MeshPhysicalMaterial:THREE.MeshStandardMaterial;
+  const material=new Material({
+   map:maps.map,normalMap:maps.normalMap,roughnessMap:maps.roughnessMap,metalnessMap:maps.metalnessMap,
+   roughness:options.roughness??.82,metalness:options.metalness??0,
+   ...(physical?{clearcoat:options.clearcoat??.08,clearcoatRoughness:options.clearcoatRoughness??.55}:{}),
+   normalScale:new THREE.Vector2(.22,.22),color:options.color||0xffffff,
+   emissive:options.emissive||0x000000,
+   ...(options.emissive?{emissiveMap:this.getEmissive(kind,options.resolution||1024)}:{}),
+   emissiveIntensity:options.emissiveIntensity||0,side:options.side||THREE.FrontSide
+  });
+  if(options.wind){
+   material.onBeforeCompile=shader=>{
+    shader.uniforms.uVeilWind={value:0};
+    shader.vertexShader='uniform float uVeilWind;\\n'+shader.vertexShader;
+    shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\ntransformed.x += sin(position.y*1.7 + uVeilWind + position.x*1.1) * 0.045 * max(0.0, position.y);');
+    material.userData.windShader=shader;
+   };
+   material.customProgramCacheKey=()=> 'veil-wind-v1';
+  }
   return material;
  }
- dispose(){for(const maps of this.cache.values())Object.values(maps).forEach(t=>t.dispose());this.cache.clear()}
+ get estimatedBytes(){
+  const textures=new Set();
+  for(const maps of this.cache.values())Object.values(maps).forEach(t=>textures.add(t));
+  for(const t of this.emissiveCache.values())textures.add(t);
+  let bytes=0;
+  for(const texture of textures){const image=texture.image;if(image?.width&&image?.height)bytes+=image.width*image.height*4*1.3333}
+  return bytes;
+ }
+ dispose(){
+  for(const maps of this.cache.values())Object.values(maps).forEach(t=>t.dispose());
+  for(const texture of this.emissiveCache.values())texture.dispose();
+  this.cache.clear();this.emissiveCache.clear();
+ }
 }

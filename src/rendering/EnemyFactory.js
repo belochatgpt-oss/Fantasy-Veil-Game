@@ -211,7 +211,8 @@ export class EnemyFactory{
  }
 
  dispose(group){
-  const index=this.active.indexOf(group);if(index>=0)this.active.splice(index,1);
+  const index=this.active.indexOf(group),last=this.active.length-1;
+  if(index>=0){if(index!==last)this.active[index]=this.active[last];this.active.pop()}
   group.visible=false;
   const pool=this.pools.get(group.userData.enemyId);if(pool)pool.release(group);
  }

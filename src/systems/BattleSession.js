@@ -9,7 +9,9 @@ export class BattleSession{
  constructor({world,renderer,registry,wardFactory,enemyFactory,events,config,progression}){
   this.world=world;this.map=world.map;this.renderer=renderer;this.registry=registry;this.wardFactory=wardFactory;this.enemyFactory=enemyFactory;this.events=events;this.config=config;this.progression=progression;
   this.rng=new SeededRandom(this.map.chapter*1801+77);this.waves=new WaveSystem(this.map,registry.data.enemies,config.economy,config.difficulty,events);this.status=new StatusSystem(registry.data.statuses,events);this.abilities=new AbilitySystem(registry.data.abilities,this.status,events);
-  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];
+  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.damageNumberPool=[];this.maxDamageNumbers=config.performance?.maxDamageNumbers||48;
+  this.groundPaths=world.pathCurves.filter(p=>p.lane!=='air');this.airPaths=world.pathCurves.filter(p=>p.lane==='air');
+  this.statusDamageHandler=(target,damage)=>this.damage(target,damage,'nature','status');this.auraUpdateTimer=0;
   this.projectileGeometry=new THREE.IcosahedronGeometry(.12,1);
   this.projectilePool=new ObjectPool(
    ()=>{const mesh=new THREE.Mesh(this.projectileGeometry,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:1}));mesh.visible=false;this.world.scene.add(mesh);return {visible:false,mesh}},
@@ -54,7 +56,7 @@ export class BattleSession{
   this.essence-=step.cost;tower.invested+=step.cost;this.wardFactory.setTier(tower.model,tower.level,tower.branch);this.events.emit('onTowerUpgraded',{tower,level:tower.level,branch:tower.branch});this.essenceChanged();return true;
  }
  sellTower(tower){
-  if(!tower)return false;const refund=Math.floor((tower.invested||tower.cost)*this.config.economy.sellRefund);this.essence+=refund;this.towers=this.towers.filter(t=>t!==tower);tower.slot.userData.occupied=false;tower.slot.visible=true;this.wardFactory.remove(tower.model);this.selectTower(null);this.events.emit('onTowerSold',{tower,refund});this.essenceChanged();return true;
+  if(!tower)return false;const refund=Math.floor((tower.invested||tower.cost)*this.config.economy.sellRefund);this.essence+=refund;const towerIndex=this.towers.indexOf(tower);if(towerIndex>=0)this.towers.splice(towerIndex,1);tower.slot.userData.occupied=false;tower.slot.visible=true;this.wardFactory.remove(tower.model);this.selectTower(null);this.events.emit('onTowerSold',{tower,refund});this.essenceChanged();return true;
  }
  cycleTarget(){const modes=['first','last','strongest','weakest','closest'];this.targetMode=modes[(modes.indexOf(this.targetMode)+1)%modes.length];if(this.selectedTower)this.selectedTower.targetMode=this.targetMode;this.events.emit('onTargetMode',{mode:this.targetMode});return this.targetMode}
  castAbility(id){const ok=this.abilities.cast(id,this);if(ok)this.events.emit('onAbilityCooldown',{id,remaining:this.abilities.cooldowns[id]});return ok}
@@ -66,24 +68,36 @@ export class BattleSession{
   if(enemy.dead)return;enemy.dead=true;this.essence+=enemy.def.reward||this.config.economy.killReward;this.kills++;this.combo++;this.comboTime=2.1;this.effect(enemy.position,enemy.def.id==='boss'?0xe7c785:0xa5e4bf,enemy.def.id==='boss'?2.5:1);
   this.events.emit('onEnemyKilled',{enemyId:enemy.def.id,enemy,combo:this.combo});this.progression?.encounter(enemy.def.id);
   if(enemy.def.splitInto){for(let i=0;i<3;i++){this.spawnEnemy(this.registry.enemy(enemy.def.splitInto),this.wave,enemy.path.id);this.waves.active++}}
-  this.enemyFactory.dispose(enemy.model);this.enemies=this.enemies.filter(e=>e!==enemy);this.waves.onEnemyRemoved();this.essenceChanged();
+  this.enemyFactory.dispose(enemy.model);const enemyIndex=this.enemies.indexOf(enemy);if(enemyIndex>=0)this.enemies.splice(enemyIndex,1);this.waves.onEnemyRemoved();this.essenceChanged();
  }
  spawnEnemy(def,wave,pathId=null){
-  const candidates=this.world.pathCurves.filter(p=>p.lane===(def.lane==='air'?'air':'ground'));const path=candidates.find(p=>p.id===pathId)||this.rng.pick(candidates.length?candidates:this.world.pathCurves);
+  const candidates=def.lane==='air'?this.airPaths:this.groundPaths;let path=null;if(pathId){for(let i=0;i<candidates.length;i++)if(candidates[i].id===pathId){path=candidates[i];break}}if(!path)path=this.rng.pick(candidates.length?candidates:this.world.pathCurves);
   const difficulty=1+(wave-1)*this.config.difficulty.enemyHealthPerWave;
   const model=this.enemyFactory.create(def,def.id==='boss'?1.12:1);const start=path.curve.getPointAt(0);model.position.copy(start);model.position.y+=.08;this.world.scene.add(model);
   const enemy={id:Math.random().toString(36).slice(2),def,model,path,progress:0,hp:def.health*difficulty,maxHp:def.health*difficulty,speed:(def.speed||1)*this.config.difficulty.enemySpeedPerWave*0+2.0*(def.speed||1)*(1+(wave-1)*this.config.difficulty.enemySpeedPerWave),air:def.lane==='air',statuses:new Map(),dead:false,reached:false,position:model.position,supportTimer:4,phase:1};
   this.enemies.push(enemy);this.events.emit('onEnemySpawned',{enemyId:def.id,enemy,wave});return enemy;
  }
  chooseTarget(tower){
-  const canAir=tower.behaviours.antiAir||tower.def.damageType==='arcane';
-  const list=this.enemies.filter(e=>!e.dead&&!e.reached&&(!e.air||canAir)&&(!e.def.behaviors.includes('stealth')||this.isRevealed(e)));
-  if(!list.length)return null;const mode=tower.targetMode||this.targetMode;const sort={
-   first:(a,b)=>b.progress-a.progress,last:(a,b)=>a.progress-b.progress,strongest:(a,b)=>b.hp-a.hp,weakest:(a,b)=>a.hp-b.hp,closest:(a,b)=>a.position.distanceTo(tower.model.position)-b.position.distanceTo(tower.model.position)
-  };
-  list.sort(sort[mode]||sort.first);return list[0];
+  const canAir=tower.behaviours.antiAir||tower.def.damageType==='arcane',mode=tower.targetMode||this.targetMode;
+  const tx=tower.model.position.x,ty=tower.model.position.y,tz=tower.model.position.z;
+  let best=null,bestScore=mode==='last'?Infinity:-Infinity;
+  for(let i=0;i<this.enemies.length;i++){
+   const enemy=this.enemies[i];if(enemy.dead||enemy.reached||(!canAir&&enemy.air))continue;
+   if(enemy.def.behaviors.includes('stealth')&&!this.isRevealed(enemy))continue;
+   let score=0;
+   if(mode==='first'||mode==='last')score=enemy.progress;
+   else if(mode==='strongest')score=enemy.hp;
+   else if(mode==='weakest')score=-enemy.hp;
+   else{const dx=enemy.position.x-tx,dy=enemy.position.y-ty,dz=enemy.position.z-tz;score=-(dx*dx+dy*dy+dz*dz)}
+   if(!best||(mode==='last'?score<bestScore:score>bestScore)){best=enemy;bestScore=score}
+  }
+  return best;
  }
- isRevealed(enemy){return this.towers.some(t=>t.def.id==='sunwell'&&t.model.position.distanceTo(enemy.position)<t.range+2)}
+ isRevealed(enemy){
+  const x=enemy.position.x,y=enemy.position.y,z=enemy.position.z;
+  for(let i=0;i<this.towers.length;i++){const tower=this.towers[i];if(tower.def.id!=='sunwell')continue;const dx=tower.model.position.x-x,dy=tower.model.position.y-y,dz=tower.model.position.z-z;if(dx*dx+dy*dy+dz*dz<(tower.range+2)*(tower.range+2))return true}
+  return false;
+ }
  fire(tower,target){
   const start=tower.model.position.clone();start.y+=1.7;
   const projectileId=tower.def.id==='sunwell'||tower.def.id==='emberbloom'?'sunwellFlare':tower.def.id==='aether'||tower.def.id==='moonwell'?'aetherShard':'verdantBolt';
@@ -100,17 +114,30 @@ export class BattleSession{
   if(t.special==='burn')this.status.apply(enemy,'burn');
   if(t.special==='root-snare')this.status.apply(enemy,'slow');
   if(t.def.splash||t.special==='sunburst'){
-   const radius=t.def.splash||2.3;for(const other of [...this.enemies])if(other!==enemy&&!other.dead&&other.position.distanceTo(enemy.position)<radius)this.damage(other,projectile.damage*.62,t.def.damageType,t.def.id+'-splash');
+   const radius=t.def.splash||2.3,radiusSq=radius*radius,ex=enemy.position.x,ey=enemy.position.y,ez=enemy.position.z;
+   for(let i=this.enemies.length-1;i>=0;i--){const other=this.enemies[i];if(other===enemy||other.dead)continue;const dx=other.position.x-ex,dy=other.position.y-ey,dz=other.position.z-ez;if(dx*dx+dy*dy+dz*dz<radiusSq)this.damage(other,projectile.damage*.62,t.def.damageType,t.def.id+'-splash')}
    this.effect(enemy.position,projectile.color,1.4);
   }
   this.effect(enemy.position,projectile.color,.8);
-  if(t.special==='chain'){const next=this.enemies.find(e=>e!==enemy&&!e.dead&&e.position.distanceTo(enemy.position)<3);if(next)this.damage(next,projectile.damage*.55,t.def.damageType,'aether-chain')}
+  if(t.special==='chain'){for(let i=0;i<this.enemies.length;i++){const next=this.enemies[i];if(next===enemy||next.dead)continue;const dx=next.position.x-enemy.position.x,dy=next.position.y-enemy.position.y,dz=next.position.z-enemy.position.z;if(dx*dx+dy*dy+dz*dz<9){this.damage(next,projectile.damage*.55,t.def.damageType,'aether-chain');break}}}
  }
  effect(position,color=0xa4e0b1,scale=1){
   const effect=this.effectPool.acquire({position,color,scale});this.effects.push(effect);
  }
+ createDamageNumber(){
+  const canvas=document.createElement('canvas');canvas.width=112;canvas.height=40;
+  const ctx=canvas.getContext('2d'),texture=new THREE.CanvasTexture(canvas);
+  const material=new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false,depthWrite:false});
+  const sprite=new THREE.Sprite(material);sprite.scale.set(.95,.34,1);sprite.visible=false;this.world.scene.add(sprite);
+  return {canvas,ctx,texture,material,sprite,life:0,max:.68};
+ }
  addDamageNumber(position,amount){
-  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=48;const c=canvas.getContext('2d');c.font='bold 30px system-ui';c.textAlign='center';c.strokeStyle='#132018';c.lineWidth=5;c.strokeText(Math.round(amount),64,34);c.fillStyle='#fff1c5';c.fillText(Math.round(amount),64,34);const texture=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));sprite.position.copy(position);sprite.position.y+=1.5;sprite.scale.set(1,.4,1);this.world.scene.add(sprite);this.damageNumbers.push({sprite,texture,life:.7,max:.7});
+  let item=this.damageNumberPool.pop();
+  if(!item&&this.damageNumbers.length+this.damageNumberPool.length<this.maxDamageNumbers)item=this.createDamageNumber();
+  if(!item)return;
+  const c=item.ctx;c.clearRect(0,0,112,40);c.font='bold 25px system-ui';c.textAlign='center';c.textBaseline='middle';c.strokeStyle='#132018';c.lineWidth=5;c.strokeText(Math.round(amount),56,21);c.fillStyle='#fff1c5';c.fillText(Math.round(amount),56,21);
+  item.texture.needsUpdate=true;item.sprite.position.copy(position);item.sprite.position.y+=1.5;item.material.opacity=1;item.sprite.visible=true;item.life=item.max;
+  this.damageNumbers.push(item);
  }
  update(dt,time){
   if(this.paused||this.gameOver)return;this.elapsed+=dt;this.abilities.update(dt);this.waves.update(dt,(def,wave)=>this.spawnEnemy(def,wave));

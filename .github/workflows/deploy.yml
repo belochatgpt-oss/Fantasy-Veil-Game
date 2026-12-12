@@ -19,18 +19,41 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Validate game JavaScript
-        run: node --check src/main.js
-      - name: Validate offline worker
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate every JavaScript module
+        run: npm run check:js
+      - name: Validate service worker
         run: node --check service-worker.js
-      - name: Validate web app manifest
+      - name: Validate all content JSON
+        run: npm run check:content
+      - name: Validate manifest
         run: python -m json.tool manifest.webmanifest > /dev/null
-      - name: Check full-screen game shell
+      - name: Validate local module imports and game shell
         run: |
-          test -f index.html
-          grep -q 'id="title-screen"' index.html
-          grep -q 'id="world"' index.html
-          ! grep -q 'cdn.jsdelivr.net/npm/phaser' index.html
+          python - <<'PY'
+          import pathlib, re, sys
+          failures = []
+          for path in pathlib.Path('src').rglob('*.js'):
+              source = path.read_text()
+              for spec in re.findall(r"(?:from|import)\\s*['\\"]([^'\\"]+)['\\"]", source):
+                  if spec.startswith('.'):
+                      target = (path.parent / spec).resolve()
+                      if not target.exists():
+                          failures.append(f'{path}: missing {spec}')
+          html = pathlib.Path('index.html').read_text()
+          for marker in ['id="game-canvas"', 'id="menu-screen"', 'id="hud-top"', 'type="importmap"']:
+              if marker not in html:
+                  failures.append(f'index.html missing {marker}')
+          if 'phaser' in html.lower():
+              failures.append('old Phaser runtime reference found')
+          if failures:
+              print('\\n'.join(failures))
+              sys.exit(1)
+          print('Local imports and full-screen game shell validated.')
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site

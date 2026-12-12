@@ -1,0 +1,26 @@
+{
+  "id":"chapter-02",
+  "chapter":2,
+  "title":"The Skywater Ruins",
+  "speaker":"Sella, Cartographer of Mist",
+  "portrait":"cartographer-sella",
+  "scenes":{
+    "intro":[
+      {"speaker":"Sella","text":"These bridges were built before the river learned its name. The mist has hidden their far ends for a hundred seasons."},
+      {"speaker":"Sella","text":"Watch the high current as well as the old road. The Skywater remembers paths that the ground has forgotten."}
+    ],
+    "bossWarning":[
+      {"speaker":"Sella","text":"The mist is folding in on itself. Something vast is crossing the broken arch."}
+    ],
+    "bossPhase":[
+      {"speaker":"Sella","text":"The Regent's veil is splitting! Its second form is drawing power from the water below."}
+    ],
+    "heartDanger":[
+      {"speaker":"Sella","text":"The Heartroot's light is dimming through the bridge stones. We need one last stand!"}
+    ],
+    "victory":[
+      {"speaker":"Sella","text":"The old bridges are lit again. I will mark this crossing on every map I draw."}
+    ]
+  },
+  "triggers":{"intro":"expeditionStart","bossWarning":"wave:5","bossPhase":"onBossPhase","heartDanger":"heartroot:5","victory":"onChapterComplete"}
+}

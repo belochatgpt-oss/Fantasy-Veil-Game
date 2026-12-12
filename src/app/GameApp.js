@@ -157,7 +157,7 @@ export class GameApp{
    }
    let nearestTower=null,towerDistance=1.2*1.2;
    for(let i=0;i<this.session.towers.length;i++){
-    const tower=this.session.towers[i],dx=tower.model.position.x-point.x,dz=tower.model.position.z-point.z,d=dx*dx+dz*dz;
+    const tower=this.session.towers[i],dx=tower.position.x-point.x,dz=tower.position.z-point.z,d=dx*dx+dz*dz;
     if(d<towerDistance){nearestTower=tower;towerDistance=d}
    }
    if(nearestTower){this.session.selectTower(nearestTower);this.ui.showTower(nearestTower);return}

@@ -70,18 +70,26 @@ export class BattleSession{
   if(!enemy||enemy.dead)return 0;const resistance=enemy.def.resistances?.[type]||0;const armor=Math.max(0,enemy.def.armor||0);let adjusted=Math.max(0,amount*(1-resistance)-armor*.18);const shield=enemy.statuses?.get('shield');if(shield){const shieldDef=this.status.defs.shield;const remaining=shield.absorb??shieldDef.absorb??0;const blocked=Math.min(adjusted,remaining);adjusted-=blocked;shield.absorb=remaining-blocked;if(shield.absorb<=0)enemy.statuses.delete('shield')}if(adjusted<=0)return 0;const dealt=Math.max(1,adjusted)*this.status.damageMultiplier(enemy);enemy.hp-=dealt;enemy.lastSource=source;this.addDamageNumber(enemy.position,dealt);
   if(enemy.hp<=0)this.killEnemy(enemy);return dealt;
  }
+ removeEnemy(enemy){
+  const index=enemy.activeIndex,last=this.enemies.length-1;
+  if(index>=0&&index<=last&&this.enemies[index]===enemy){
+   if(index!==last){const moved=this.enemies[last];this.enemies[index]=moved;moved.activeIndex=index}
+   this.enemies.pop();
+  }
+  enemy.activeIndex=-1;
+ }
  killEnemy(enemy){
   if(enemy.dead)return;enemy.dead=true;this.essence+=enemy.def.reward||this.config.economy.killReward;this.kills++;this.combo++;this.comboTime=2.1;this.effect(enemy.position,enemy.def.id==='boss'?0xe7c785:0xa5e4bf,enemy.def.id==='boss'?2.5:1);
   this.events.emit('onEnemyKilled',{enemyId:enemy.def.id,enemy,combo:this.combo});this.progression?.encounter(enemy.def.id);
   if(enemy.def.splitInto){for(let i=0;i<3;i++){this.spawnEnemy(this.registry.enemy(enemy.def.splitInto),this.wave,enemy.path.id);this.waves.active++}}
-  this.enemyFactory.dispose(enemy.model);const enemyIndex=this.enemies.indexOf(enemy);if(enemyIndex>=0)this.enemies.splice(enemyIndex,1);this.waves.onEnemyRemoved();this.essenceChanged();
+  this.enemyFactory.dispose(enemy.model);this.removeEnemy(enemy);this.waves.onEnemyRemoved();this.essenceChanged();
  }
  spawnEnemy(def,wave,pathId=null){
   const candidates=def.lane==='air'?this.airPaths:this.groundPaths;let path=null;if(pathId){for(let i=0;i<candidates.length;i++)if(candidates[i].id===pathId){path=candidates[i];break}}if(!path)path=this.rng.pick(candidates.length?candidates:this.world.pathCurves);
   const difficulty=1+(wave-1)*this.config.difficulty.enemyHealthPerWave;
   const model=this.enemyFactory.create(def,def.id==='boss'?1.12:1);const start=path.curve.getPointAt(0);model.position.copy(start);model.position.y+=.08;
   const enemy={id:Math.random().toString(36).slice(2),def,model,path,pathLength:path.curve.getLength(),progress:0,hp:def.health*difficulty,maxHp:def.health*difficulty,speed:(def.speed||1)*this.config.difficulty.enemySpeedPerWave*0+2.0*(def.speed||1)*(1+(wave-1)*this.config.difficulty.enemySpeedPerWave),air:def.lane==='air',statuses:new Map(),dead:false,reached:false,position:model.position,supportTimer:4,phase:1};
-  this.enemies.push(enemy);this.events.emit('onEnemySpawned',{enemyId:def.id,enemy,wave});return enemy;
+  enemy.activeIndex=this.enemies.length;this.enemies.push(enemy);this.events.emit('onEnemySpawned',{enemyId:def.id,enemy,wave});return enemy;
  }
  chooseTarget(tower){
   const canAir=tower.behaviours.antiAir||tower.def.damageType==='arcane',mode=tower.targetMode||this.targetMode;
@@ -184,7 +192,7 @@ export class BattleSession{
 
    if(e.progress>=.999){
     e.reached=true;e.dead=true;const heartDamage=e.def.id==='boss'?6:e.def.id==='miniBoss'?3:1;
-    this.heart=Math.max(0,this.heart-heartDamage);this.enemyFactory.dispose(e.model);this.enemies.splice(i,1);this.waves.onEnemyRemoved();
+    this.heart=Math.max(0,this.heart-heartDamage);this.enemyFactory.dispose(e.model);this.removeEnemy(e);this.waves.onEnemyRemoved();
     this.effect(e.position,0xdd8b78,1.5);this.events.emit('onHeartrootDamaged',{amount:heartDamage,heart:this.heart});
     if(this.heart<=0)this.finish(false);
    }

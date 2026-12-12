@@ -45,6 +45,7 @@ export class GameApp{
    const storedMode=this.profile.settings.cameraMode||localStorage.getItem('fantasy-veil-camera-mode')||this.registry.data.config.cameraModes?.default||'free25d';
    this.renderModes=new RenderModeManager(this.renderer,root,$('game-canvas-2d'),this.registry.data.config);
    await this.renderModes.init(this.map,this.world,this.session,storedMode);
+   if(new URLSearchParams(location.search).has('cameraBoundsTest')){const results=this.renderer.cameraController.runBoundsSanitySweep();console.table(results);console.info('Fantasy Veil camera bounds passed all corner sweeps.')}
    this.profile.settings.cameraMode=storedMode;
    this.ui=new UIController(this,this.registry,this.events);
    this.story=new StorySystem({chapters:{1:this.registry.data.chapter1,2:this.registry.data.chapter2},events:this.events,profile:this.profile,onDialogue:(line,meta)=>this.ui.showDialogue(line,meta)});

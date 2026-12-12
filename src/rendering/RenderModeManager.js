@@ -18,7 +18,7 @@ export class RenderModeManager{
   this.map=map;this.world=world;this.session=session;
   await this.free.init(map,world,session);
   if(initialMode==='fixed2d')await this.switchTo('fixed2d',false);
-  else this.setVisible('free25d',false);
+  else{this.mode='free25d';session?.setRenderMode('free25d');this.setVisible('free25d',false)}
  }
  async attach(map,world,session){
   this.map=map;this.world=world;this.session=session;

@@ -55,7 +55,12 @@ function heightField(kind,size){
 }
 function normalFromHeight(height){
  const size=height.width,src=height.getContext('2d').getImageData(0,0,size,size),out=canvas(size),ctx=out.getContext('2d'),dst=ctx.createImageData(size,size),data=src.data,target=dst.data;
- for(let y=1;y<size-1;y++)for(let x=1;x<size-1;x++){let i=(y*size+x)*4,l=data[i-4],r=data[i+4],u=data[i-size*4],d=data[i+size*4],nx=128+(l-r)*.55,ny=128+(u-d)*.55;target[i]=nx;target[i+1]=ny;target[i+2]=255;target[i+3]=255}
+ const sample=(x,y)=>data[((y+size)%size*size+(x+size)%size)*4];
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=(y*size+x)*4,l=sample(x-1,y),r=sample(x+1,y),u=sample(x,y-1),d=sample(x,y+1);
+  const nx=128+(l-r)*.42,ny=128+(u-d)*.42;
+  target[i]=Math.max(0,Math.min(255,nx));target[i+1]=Math.max(0,Math.min(255,ny));target[i+2]=255;target[i+3]=255;
+ }
  ctx.putImageData(dst,0,0);return out;
 }
 function canvasTexture(c,color=false){

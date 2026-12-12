@@ -1,0 +1,5 @@
+{
+  "rootSnare":{"id":"rootSnare","name":"Root Snare","cooldown":28,"duration":3.2,"target":"ground-lane","description":"Ancient roots rise and briefly bind every ground creature.","effect":{"status":"slow","radius":8}},
+  "sunburst":{"id":"sunburst","name":"Sunburst","cooldown":42,"damage":120,"damageType":"radiant","description":"A radiant burst crashes down upon the densest rift cluster.","effect":{"radius":6}},
+  "veilShift":{"id":"veilShift","name":"Veil Shift","cooldown":55,"duration":8,"description":"The Veil bends. All Guardian Wards briefly cast faster.","effect":{"cooldownMultiplier":0.55}}
+}

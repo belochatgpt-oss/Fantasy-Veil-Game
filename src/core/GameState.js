@@ -1,6 +1,6 @@
 const TRANSITIONS={
   Boot:['Menu','Error'],
-  Menu:['MapSelect','Loadout','Playing','Codex','Talents','Settings'],
+  Menu:['MapSelect','Loadout','Playing','Codex','Talents','Settings','HowTo'],
   MapSelect:['Menu','Loadout'],
   Loadout:['Menu','Playing'],
   Playing:['Paused','Result','Menu'],

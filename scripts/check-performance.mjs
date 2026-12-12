@@ -1,0 +1,57 @@
+import { readFileSync } from 'node:fs';
+import { strict as assert } from 'node:assert';
+
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+const battle = read('src/systems/BattleSession.js');
+const updateStart = battle.indexOf(' update(dt,time){');
+const updateEnd = battle.indexOf('\n clearWave(reward,wave)', updateStart);
+assert(updateStart >= 0 && updateEnd > updateStart, 'BattleSession.update block must exist');
+const hotLoop = battle.slice(updateStart, updateEnd);
+
+const hotLoopAntiPatterns = [
+  ['spread-copy array', /\[\s*\.\.\./],
+  ['filter allocation', /\.filter\s*\(/],
+  ['sort allocation', /\.sort\s*\(/],
+  ['Vector3 clone', /\.clone\s*\(/],
+  ['per-tick Vector allocation', /new\s+THREE\.Vector3\s*\(/]
+];
+for (const [label, pattern] of hotLoopAntiPatterns) {
+  assert(!pattern.test(hotLoop), 'Hot loop contains ' + label);
+}
+
+const renderer = read('src/rendering/Renderer3D.js');
+assert(renderer.includes('composer.setPixelRatio(this.pixelRatio)'), 'Composer must use the renderer pixel ratio');
+assert(renderer.includes('setMapBounds(width,depth,camera)'), 'Renderer must expose map-aware camera bounds');
+assert(renderer.includes('updateDynamicResolution'), 'Dynamic resolution controller is missing');
+assert(renderer.includes('renderer.info.render.calls'), 'Profiler must read Three.js draw-call statistics');
+assert(renderer.includes('renderer.info.render.triangles'), 'Profiler must read triangle statistics');
+
+const camera = read('src/rendering/CameraController.js');
+assert(camera.includes('worldPointAt'), 'Camera pan must be ground-plane unprojected');
+assert(camera.includes('minZoom') && camera.includes('maxZoom'), 'Camera zoom must be bounded');
+assert(camera.includes('minPitch') && camera.includes('maxPitch'), 'Camera pitch must be bounded');
+assert(camera.includes('edgeMarginX') && camera.includes('edgeMarginZ'), 'Camera pan must be clamped to map bounds');
+
+const enemies = read('src/rendering/EnemyFactory.js');
+assert(enemies.includes('new THREE.InstancedMesh(this.healthGeometry'), 'Enemy health bars must be instanced');
+assert(enemies.includes('updateHealthBars()'), 'Instanced health-bar updater is missing');
+assert(!enemies.includes('new THREE.CanvasTexture'), 'Enemy health bars must not create a canvas texture per enemy');
+
+const world = read('src/rendering/DioramaWorld.js');
+assert(world.includes('buildSurroundings()'), 'Finite surrounding environment is missing');
+assert(world.includes('new THREE.InstancedMesh(foamGeo'), 'Water foam must be batched');
+assert(world.includes('new THREE.InstancedMesh(geo,mat,count)'), 'Environment scatter must be instanced');
+
+const loop = read('src/core/FixedLoop.js');
+assert(loop.includes("document.addEventListener('visibilitychange'"), 'Fixed loop must handle tab visibility');
+assert(loop.includes('maxCatchupSteps'), 'Fixed loop must cap catch-up work after stalls');
+
+const config = JSON.parse(read('content/config.json'));
+assert(config.performance.enableDynamicResolution === true, 'Dynamic resolution must be enabled in config');
+assert(config.quality.Ultra.shadowMapSize <= 2048, 'Ultra shadow map must be limited to 2048 in this mobile profile');
+assert(config.performance.maxDamageNumbers >= 1, 'Damage-number pool cap must be configured');
+
+console.log('Performance architecture checks passed.');
+console.log('Validated: hot-loop patterns, instanced enemy bars, map-bounded camera,');
+console.log('dynamic resolution, render statistics, environment batching, visibility handling, and quality config.');
+console.log('Note: these are static architecture checks, not a device FPS benchmark.');

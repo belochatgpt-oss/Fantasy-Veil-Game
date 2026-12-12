@@ -225,7 +225,50 @@ Use a hand-painted stylized PBR art style:
 - Use 9-slice/scalable framing so panels remain crisp at different landscape aspect ratios.
 - Keep numeric UI in a highly legible sans-serif face and titles in a display serif.
 
-## 3.3 Generation and validation
+## 3.3 Research basis and practical interpretation
+
+Use these primary technical references when implementing materials and mobile rendering. Read the relevant sections rather than relying on image-style buzzwords:
+
+1. **Android Developers — Textures:** https://developer.android.com/games/optimize/textures
+   - Plan texture atlases with the mesh UV layout in mind.
+   - Use resolution appropriate to the on-screen size; do not make every texture 4K by default.
+   - Consider channel packing for grayscale data maps and use correct color-space handling.
+   - Reuse atlas/material sets to reduce texture switches and draw-call overhead.
+
+2. **Android Developers — Materials and Shaders:** https://developer.android.com/games/optimize/materials
+   - Control texture sampler count and combine compatible data channels where appropriate.
+   - Be deliberate with transparency and overdraw, especially in layered foliage and particles.
+   - Prefer vertex-shader animation for suitable wind and deformation work.
+   - Profile shader complexity on the target class of mobile device.
+
+3. **Three.js — MeshStandardMaterial:** https://threejs.org/docs/pages/MeshStandardMaterial.html
+   - Use the metallic/roughness PBR workflow consistently.
+   - Base color maps use SRGBColorSpace; normal, roughness, AO, and other data maps must use the appropriate non-color space.
+   - Normal and bump maps affect lighting differently from displacement; use actual geometry displacement for silhouettes and physical height.
+   - Emissive maps must be authored as a separate signal, not confused with albedo.
+
+4. **Three.js — EffectComposer:** https://threejs.org/docs/pages/EffectComposer.html
+   - Treat post-processing as an ordered pass chain.
+   - Resize the composer and its passes with the renderer.
+   - Dispose GPU resources when a composer or render target is replaced.
+
+5. **Three.js — WebGLRenderer:** https://threejs.org/docs/pages/WebGLRenderer.html
+   - Set an explicit pixel ratio and update the renderer size without CSS stretching.
+   - Distinguish logical viewport dimensions from physical drawing-buffer dimensions.
+
+6. **Adobe Substance 3D — Material outputs:** https://helpx.adobe.com/substance-3d-community-assets/desktop/the-different-asset-types-on-substance-3d-community-assets/substance-materials.html
+   - A reusable PBR material should have distinct Base Color, Normal, Roughness, and Height outputs; Metallic is useful where the material requires it.
+   - Treat height as material relief/displacement input, not as another color image.
+
+7. **Blender Manual — Principled BSDF:** https://docs.blender.org/manual/en/latest/render/shader_nodes/shader/principled.html
+   - Keep Base Color, Roughness, Metallic, Normal, IOR, transmission, and subsurface concepts semantically separate.
+   - Use transmission/subsurface only for materials that need those optical properties, such as selected crystals or thin leaves.
+
+**Required texture review loop:** inspect each surface in a neutral material preview, then inspect it on the actual in-game camera under daylight, shadow, and magic lighting. Check the material at normal play zoom and at the closest supported zoom. Remove micro-detail that aliases or becomes noise; increase silhouette, value grouping, bevel definition, and medium-scale material breakup before adding more tiny speckles. Maintain a consistent hand-painted style across all map families.
+
+**Important mobile distinction:** visual ambition does not mean blindly maximizing every map and shader. Use high-resolution hero maps where the player can see the detail, and atlas/reuse lower-frequency environment materials. Preserve the Ultra target but measure texture memory, bandwidth, transparency overdraw, draw calls, and thermal behavior on the actual phone. A stable rich scene is better than an Ultra preset that stutters or overheats.
+
+## 3.4 Generation and validation
 
 For procedural textures:
 - Generate deterministic seeded maps.

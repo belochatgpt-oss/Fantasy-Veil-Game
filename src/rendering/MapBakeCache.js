@@ -34,7 +34,7 @@ export class MapBakeCache{
   if(!record?.blob||typeof createImageBitmap!=='function')return null;
   try{return await createImageBitmap(record.blob)}catch{return null}
  }
- async write(key,canvas){
+ async write(key,canvas,bakeVersion=MAP_BAKE_VERSION){
   const db=await this.open();if(!db||!canvas.toBlob)return false;
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.94));
   if(!blob)return false;
@@ -47,7 +47,7 @@ export class MapBakeCache{
   const key=this.keyFor(map,margin,bakeVersion),cached=await this.read(key);
   if(cached)return {image:cached,key,cached:true};
   const canvas=await bake();
-  await this.write(key,canvas);
+  await this.write(key,canvas,bakeVersion);
   if(typeof createImageBitmap==='function'){
    try{return {image:await createImageBitmap(canvas),key,cached:false}}catch{}
   }

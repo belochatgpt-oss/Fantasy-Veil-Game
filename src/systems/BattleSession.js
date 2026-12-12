@@ -9,7 +9,7 @@ export class BattleSession{
  constructor({world,renderer,registry,wardFactory,enemyFactory,events,config,progression}){
   this.world=world;this.map=world.map;this.renderer=renderer;this.registry=registry;this.wardFactory=wardFactory;this.enemyFactory=enemyFactory;this.events=events;this.config=config;this.progression=progression;
   this.rng=new SeededRandom(this.map.chapter*1801+77);this.waves=new WaveSystem(this.map,registry.data.enemies,config.economy,config.difficulty,events);this.status=new StatusSystem(registry.data.statuses,events);this.abilities=new AbilitySystem(registry.data.abilities,this.status,events);
-  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.damageNumberPool=[];this.maxDamageNumbers=config.performance?.maxDamageNumbers||48;
+  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.damageNumberPool=[];this.damageText=[];this.damageTextPool=[];this.effect2dPool=[];this.renderMode='free25d';this.maxDamageNumbers=config.performance?.maxDamageNumbers||48;
   this.groundPaths=world.pathCurves.filter(p=>p.lane!=='air');this.airPaths=world.pathCurves.filter(p=>p.lane==='air');
   this.statusDamageHandler=(target,damage)=>this.damage(target,damage,'nature','status');this.spawnFromWave=(def,wave)=>this.spawnEnemy(def,wave);this.waveClearHandler=result=>this.clearWave(result.reward,result.wave);this.projectileStart=new THREE.Vector3();this.auraUpdateTimer=0;
   this.projectileGeometry=new THREE.IcosahedronGeometry(.12,1);
@@ -137,7 +137,13 @@ export class BattleSession{
   this.effect(enemy.position,projectile.color,.8);
   if(t.special==='chain'){for(let i=0;i<this.enemies.length;i++){const next=this.enemies[i];if(next===enemy||next.dead)continue;const dx=next.position.x-enemy.position.x,dy=next.position.y-enemy.position.y,dz=next.position.z-enemy.position.z;if(dx*dx+dy*dy+dz*dz<9){this.damage(next,projectile.damage*.55,t.def.damageType,'aether-chain');break}}}
  }
+ setRenderMode(mode){this.renderMode=mode}
  effect(position,color=0xa4e0b1,scale=1){
+  if(this.renderMode==='fixed2d'){
+   const effect=this.effect2dPool.pop()||{position:new THREE.Vector3()};
+   effect.position.copy(position);effect.color=color;effect.scale=scale;effect.life=.55;effect.max=.55;effect.dead=false;effect.mesh=null;
+   this.effects.push(effect);return;
+  }
   const effect=this.effectPool.acquire({position,color,scale});this.effects.push(effect);
  }
  createDamageNumber(){
@@ -148,6 +154,12 @@ export class BattleSession{
   return {canvas,ctx,texture,material,sprite,life:0,max:.68};
  }
  addDamageNumber(position,amount){
+  if(this.renderMode==='fixed2d'){
+   let label=this.damageTextPool.pop();
+   if(!label)label={x:0,z:0,amount:0,life:0,max:.68};
+   label.x=position.x;label.z=position.z;label.amount=amount;label.life=label.max;
+   this.damageText.push(label);return;
+  }
   let item=this.damageNumberPool.pop();
   if(!item&&this.damageNumbers.length+this.damageNumberPool.length<this.maxDamageNumbers)item=this.createDamageNumber();
   if(!item)return;
@@ -186,9 +198,9 @@ export class BattleSession{
    const slow=this.status.multiplier(e),stunned=this.status.prevented(e);
    if(!stunned)e.progress=Math.min(1,e.progress+(e.speed*slow*dt)/Math.max(1,e.pathLength));
    e.path.curve.getPointAt(e.progress,e.model.position);e.model.position.y+=.08;e.position=e.model.position;
-   e.model.visible=!e.def.behaviors.includes('stealth')||this.isRevealed(e);
+   if(this.renderMode!=='fixed2d')e.model.visible=!e.def.behaviors.includes('stealth')||this.isRevealed(e);
    if(e.def.behaviors.includes('bossPhases')&&e.hp<e.maxHp*.5&&e.phase===1){e.phase=2;e.speed*=1.28;this.events.emit('onBossPhase',{phase:2,enemy:e});this.effect(e.position,0xe7c785,3)}
-   this.enemyFactory.setHealth(e.model,e.hp/e.maxHp);this.enemyFactory.update(e.model,dt,time,true);
+   if(this.renderMode!=='fixed2d'){this.enemyFactory.setHealth(e.model,e.hp/e.maxHp);this.enemyFactory.update(e.model,dt,time,true)}
 
    if(e.progress>=.999){
     e.reached=true;e.dead=true;const heartDamage=e.def.id==='boss'?6:e.def.id==='miniBoss'?3:1;
@@ -197,7 +209,7 @@ export class BattleSession{
     if(this.heart<=0)this.finish(false);
    }
   }
-  this.enemyFactory.updateHealthBars();
+  if(this.renderMode!=='fixed2d')this.enemyFactory.updateHealthBars();
 
   // Recompute support auras at 5 Hz instead of on every simulation tick.
   this.auraUpdateTimer-=dt;
@@ -212,10 +224,10 @@ export class BattleSession{
   }
   for(let i=0;i<this.towers.length;i++){
    const t=this.towers[i];
-   if(t.behaviours.support||t.def.role==='support-buff'){this.wardFactory.update(t.model,dt,time);continue}
+   if(t.behaviours.support||t.def.role==='support-buff'){if(this.renderMode!=='fixed2d')this.wardFactory.update(t.model,dt,time);continue}
    t.cooldown-=dt*(this.abilities.fireRateMultiplier()||1)*(t.auraBoost||1);
    if(t.cooldown<=0){const target=this.chooseTarget(t);if(target){this.fire(t,target);t.cooldown=t.fireRate||1}}
-   this.wardFactory.update(t.model,dt,time);
+   if(this.renderMode!=='fixed2d')this.wardFactory.update(t.model,dt,time);
   }
 
   // Projectile integration uses scalar math; no temporary Vector3 instances.
@@ -229,7 +241,7 @@ export class BattleSession{
   }
 
   // One instanced draw call renders every active projectile.
-  const projectileCount=Math.min(this.projectiles.length,this.projectileBatch.instanceMatrix.count),projectileDummy=this.projectileDummy;
+  const projectileCount=this.renderMode==='fixed2d'?0:Math.min(this.projectiles.length,this.projectileBatch.instanceMatrix.count),projectileDummy=this.projectileDummy;
   let projectileColorsDirty=false;
   for(let i=0;i<projectileCount;i++){
    const projectile=this.projectiles[i];
@@ -247,13 +259,14 @@ export class BattleSession{
   if(projectileColorsDirty&&this.projectileBatch.instanceColor)this.projectileBatch.instanceColor.needsUpdate=true;
 
   for(let i=this.effects.length-1;i>=0;i--){
-   const e=this.effects[i];e.life-=dt;e.mesh.scale.setScalar(1+(1-e.life/e.max)*e.scale*2);e.mesh.material.opacity=Math.max(0,e.life/e.max)*.75;
-   if(e.life<=0){this.effectPool.release(e);e.dead=true;this.effects.splice(i,1)}
+   const e=this.effects[i];e.life-=dt;if(e.mesh){e.mesh.scale.setScalar(1+(1-e.life/e.max)*e.scale*2);e.mesh.material.opacity=Math.max(0,e.life/e.max)*.75}
+   if(e.life<=0){if(e.mesh)this.effectPool.release(e);else this.effect2dPool.push(e);e.dead=true;this.effects.splice(i,1)}
   }
-  for(let i=this.damageNumbers.length-1;i>=0;i--){
+  if(this.renderMode!=='fixed2d')for(let i=this.damageNumbers.length-1;i>=0;i--){
    const n=this.damageNumbers[i];n.life-=dt;n.sprite.position.y+=dt*.7;n.material.opacity=Math.max(0,n.life/n.max);
    if(n.life<=0){n.sprite.visible=false;this.damageNumberPool.push(n);this.damageNumbers.splice(i,1)}
   }
+  for(let i=this.damageText.length-1;i>=0;i--){const label=this.damageText[i];label.life-=dt;if(label.life<=0){this.damageTextPool.push(label);this.damageText.splice(i,1)}}
 
   this.waves.checkClear(this.waveClearHandler);
   this.comboTime-=dt;if(this.comboTime<=0)this.combo=0;

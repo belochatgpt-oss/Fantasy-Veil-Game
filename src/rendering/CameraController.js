@@ -198,7 +198,7 @@ export class CameraController {
     const candidateX=this.target.x+dx,candidateZ=this.target.z+dz;
     const outsideX=candidateX<this.targetLimits.minX||candidateX>this.targetLimits.maxX;
     const outsideZ=candidateZ<this.targetLimits.minZ||candidateZ>this.targetLimits.maxZ;
-    const resistance=outsideX||outsideZ?.18:1;
+    const resistance=(outsideX||outsideZ)?0.18:1;
     this.target.x=THREE.MathUtils.clamp(this.target.x+dx*resistance,this.targetLimits.minX,this.targetLimits.maxX);
     this.target.z=THREE.MathUtils.clamp(this.target.z+dz*resistance,this.targetLimits.minZ,this.targetLimits.maxZ);
     const safeDt=Math.max(.008,Math.min(.06,elapsed));
@@ -275,7 +275,7 @@ export class CameraController {
       this.renderer.lastGestureMoved=this.gestureMoved||this.gestureWasMulti;
       if(!this.gestureMoved&&!this.gestureWasMulti){
         const now=performance.now(),distance=Math.hypot(released.x-this.lastTapX,released.y-this.lastTapY);
-        if(now-this.lastTapAt<this.options.doubleTapMs&&distance<28)this.focusOverview();
+        if(now-this.lastTapAt<this.options.doubleTapMs&&distance<28){this.focusOverview();this.renderer.lastGestureMoved=true;}
         this.lastTapAt=now;this.lastTapX=released.x;this.lastTapY=released.y;
       }
       this.startDistance=0;

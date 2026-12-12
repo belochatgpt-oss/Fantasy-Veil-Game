@@ -1,19 +1,19 @@
 # Fantasy Veil — Performance Audit & Android Benchmark Plan
 
-**Milestone:** 0.50 — Camera & Performance Overhaul  
+**Milestone:** 0.51 — Camera & Performance Overhaul  
 **Renderer:** Three.js 0.180.0 / WebGL2  
 **Target device class:** modern Android phone, landscape  
 **Important:** this document separates source-code facts from device measurements. CI cannot measure this game on the player's physical Android GPU.
 
 ## 1. Audit method and baseline caveat
 
-The pre-0.50 code was inspected at source level. It contained expensive patterns that can be counted from the implementation, but there was no controlled Android benchmark capture for that revision. Therefore the original FPS, frame time, GPU time, heap growth, and load time are **unknown**, not invented.
+The pre-0.51 code was inspected at source level. It contained expensive patterns that can be counted from the implementation, but there was no controlled Android benchmark capture for that revision. Therefore the original FPS, frame time, GPU time, heap growth, and load time are **unknown**, not invented.
 
-The rankings below are by expected impact from the code structure, not a measured profiler ranking. The 0.50 implementation adds an in-game profiler and CI source-architecture checks. A true before/after comparison still requires the same phone, same browser, same map, same wave, same quality setting, and same camera framing.
+The rankings below are by expected impact from the code structure, not a measured profiler ranking. The 0.51 implementation adds an in-game profiler and CI source-architecture checks. A true before/after comparison still requires the same phone, same browser, same map, same wave, same quality setting, and same camera framing.
 
 ## 2. Ranked bottlenecks and fixes
 
-| Rank | Pre-0.50 source finding | 0.50 change | Remaining caveat |
+| Rank | Pre-0.51 source finding | 0.51 change | Remaining caveat |
 |---:|---|---|---|
 | 1 | Every enemy had a separate core/armor/eye/wing/halo/shard/fin mesh set. Large waves multiplied draw calls by enemies × parts. | Enemy bodies are rendered through per-family core InstancedMeshes plus shared instanced eyes, armor, wings, halos, shards, fins, and two health-bar batches. Enemy simulation handles have no child meshes. | A core batch is created per encountered enemy family. The total scene still includes Wards, terrain, and VFX draws. |
 | 2 | Every enemy health bar was a Sprite with its own CanvasTexture, redrawn while taking damage. | Two InstancedMeshes draw all health-bar backgrounds and fills. Colour changes are uploaded only when a health bar crosses a health-colour band. | The current health-bar batch capacity is 256; increase the content config capacity if chapters need more simultaneous enemies. |
@@ -35,7 +35,7 @@ The rankings below are by expected impact from the code structure, not a measure
 
 ### Source-verifiable changes
 
-| Metric / subsystem | Before 0.50 | 0.50 implementation | Verification status |
+| Metric / subsystem | Before 0.51 | 0.51 implementation | Verification status |
 |---|---|---|---|
 | Ultra shadow map | 4096² = 16,777,216 texels | 2048² = 4,194,304 texels | Config/code verified |
 | SSAO resolution | Full output | Ultra 0.62 × width and height; High/Medium off | Config/code verified |
@@ -52,7 +52,7 @@ The rankings below are by expected impact from the code structure, not a measure
 
 ### Phone measurements — intentionally not fabricated
 
-| Metric | Requested goal | Before 0.50 | After 0.50 |
+| Metric | Requested goal | Before 0.51 | After 0.51 |
 |---|---:|---:|---:|
 | FPS on your phone | 60 FPS mid-range; higher refresh on capable phones | Not recorded | **Needs phone capture** |
 | Frame time | Mostly ≤16.7 ms at 60 FPS | Not recorded | **Needs phone capture** |
@@ -115,3 +115,11 @@ For Chrome remote inspection from a computer, enable Android USB debugging, conn
 - Three.js, [EffectComposer](https://threejs.org/docs/pages/EffectComposer): post-processing chain, pixel ratio, and internal target resizing.
 - Three.js, [WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer): output sizing and renderer statistics.
 - Chrome Developers, [Remote debug Android devices](https://developer.chrome.com/docs/devtools/remote-debugging/): inspect live pages and understand screencast measurement impact.
+
+
+## 0.51 — Grove Expansion & Profiler Visibility
+
+- The performance overlay now starts hidden even when the page URL contains the former `?profile=1` diagnostic query. It is opt-in through Settings → Performance Monitor → SHOW. WebGL context-loss diagnostics remain visible because they are error messages, not the normal profiler.
+- Chapter I's authored playable diorama expands from 30 × 19 to 40 × 26 world units. Ground and air route endpoints extend to the new west/east edges, and the exit moves to the new eastern boundary.
+- Grove decor placement now derives its scatter bounds from the map dimensions, so trees, ruins, ferns, lanterns, pollen and ground details occupy the added perimeter instead of leaving it empty.
+- Armored enemies receive an additional instanced dorsal-spine silhouette detail. It is batched across enemies and does not add one draw call per spine.

@@ -38,7 +38,7 @@ jobs:
           failures = []
           for path in pathlib.Path('src').rglob('*.js'):
               source = path.read_text()
-              for spec in re.findall(r"""from\\s+['"]([^'"]+)['"]""", source):
+              for spec in re.findall(r"""from\s+['"]([^'"]+)['"]""", source):
                   if spec.startswith('.'):
                       target = (path.parent / spec).resolve()
                       if not target.exists():

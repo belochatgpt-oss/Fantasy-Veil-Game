@@ -6,6 +6,6 @@
   "description": "Fantasy Veil — a mobile landscape 2.5D diorama tower defense game.",
   "scripts": {
     "check:js": "find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check",
-    "check:content": "python -c \"import json,pathlib; files=list(pathlib.Path('content').rglob('*.json')); [json.loads(p.read_text()) for p in files]; print('Validated',len(files),'content JSON files')\""
+    "check:content": "node scripts/validate-content.mjs"
   }
 }

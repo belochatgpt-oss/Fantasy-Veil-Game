@@ -33,7 +33,7 @@ export class GameApp{
    if('serviceWorker' in navigator)navigator.serviceWorker.register('./service-worker.js').catch(error=>console.warn('Offline cache unavailable:',error));
    const root=$('game-root');this.renderer=new Renderer3D(root,$('game-canvas'),'Ultra');this.renderer.setPresets(this.registry.data.config.quality);this.renderer.setPerformanceConfig(this.registry.data.config.performance);$('game-canvas').addEventListener('pointerup',event=>this.selectAt(event));
    this.progress(.38,'PAINTING THE WORLD','Generating high-resolution PBR surfaces…');
-   this.textures=new TextureFactory(this.renderer.renderer);this.renderer.setTextureStatsSource(this.textures);if(new URLSearchParams(location.search).has('profile'))this.renderer.setProfilerVisible(true);
+   this.textures=new TextureFactory(this.renderer.renderer);this.renderer.setTextureStatsSource(this.textures);
    this.progress(.46,'REMEMBERING YOUR JOURNEY','Loading Expedition progress…');
    this.progression=new ProgressionSystem(this.saveManager,this.events);this.profile=await this.progression.load();
    this.audio=new AudioSystem(this.registry.data.config.audio);Object.entries(this.profile.settings||{}).forEach(([k,v])=>{if(['master','music','effects','ambient'].includes(k))this.audio.setVolume(k,v)});

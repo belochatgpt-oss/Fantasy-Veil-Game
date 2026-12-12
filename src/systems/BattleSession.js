@@ -51,15 +51,15 @@ export class BattleSession{
    if(this.essence<step.cost)return false;
    tower.level=2;tower.damage*=step.damage||1;tower.range*=step.range||1;tower.fireRate=tower.fireRate?Math.max(.28,tower.fireRate*.88):0;
   }
-  this.essence-=step.cost;this.wardFactory.setTier(tower.model,tower.level,tower.branch);this.events.emit('onTowerUpgraded',{tower,level:tower.level,branch:tower.branch});this.essenceChanged();return true;
+  this.essence-=step.cost;tower.invested+=step.cost;this.wardFactory.setTier(tower.model,tower.level,tower.branch);this.events.emit('onTowerUpgraded',{tower,level:tower.level,branch:tower.branch});this.essenceChanged();return true;
  }
  sellTower(tower){
-  if(!tower)return false;const refund=Math.floor(tower.cost*this.config.economy.sellRefund);this.essence+=refund;this.towers=this.towers.filter(t=>t!==tower);tower.slot.userData.occupied=false;tower.slot.visible=true;this.wardFactory.remove(tower.model);this.selectTower(null);this.events.emit('onTowerSold',{tower,refund});this.essenceChanged();return true;
+  if(!tower)return false;const refund=Math.floor((tower.invested||tower.cost)*this.config.economy.sellRefund);this.essence+=refund;this.towers=this.towers.filter(t=>t!==tower);tower.slot.userData.occupied=false;tower.slot.visible=true;this.wardFactory.remove(tower.model);this.selectTower(null);this.events.emit('onTowerSold',{tower,refund});this.essenceChanged();return true;
  }
  cycleTarget(){const modes=['first','last','strongest','weakest','closest'];this.targetMode=modes[(modes.indexOf(this.targetMode)+1)%modes.length];if(this.selectedTower)this.selectedTower.targetMode=this.targetMode;this.events.emit('onTargetMode',{mode:this.targetMode});return this.targetMode}
  castAbility(id){const ok=this.abilities.cast(id,this);if(ok)this.events.emit('onAbilityCooldown',{id,remaining:this.abilities.cooldowns[id]});return ok}
  damage(enemy,amount,type='nature',source='ward'){
-  if(!enemy||enemy.dead)return 0;const resistance=enemy.def.resistances?.[type]||0;const armor=Math.max(0,enemy.def.armor||0);let adjusted=Math.max(0,amount*(1-resistance)-armor*.18);const shield=enemy.statuses?.get('shield');if(shield){const shieldDef=this.status.defs.shield;const remaining=shield.absorb??shieldDef.absorb??0;const blocked=Math.min(adjusted,remaining);adjusted-=blocked;shield.absorb=remaining-blocked;if(shield.absorb<=0)enemy.statuses.delete('shield')}const dealt=Math.max(1,adjusted)*this.status.damageMultiplier(enemy);enemy.hp-=dealt;enemy.lastSource=source;this.addDamageNumber(enemy.position,dealt);
+  if(!enemy||enemy.dead)return 0;const resistance=enemy.def.resistances?.[type]||0;const armor=Math.max(0,enemy.def.armor||0);let adjusted=Math.max(0,amount*(1-resistance)-armor*.18);const shield=enemy.statuses?.get('shield');if(shield){const shieldDef=this.status.defs.shield;const remaining=shield.absorb??shieldDef.absorb??0;const blocked=Math.min(adjusted,remaining);adjusted-=blocked;shield.absorb=remaining-blocked;if(shield.absorb<=0)enemy.statuses.delete('shield')}if(adjusted<=0)return 0;const dealt=Math.max(1,adjusted)*this.status.damageMultiplier(enemy);enemy.hp-=dealt;enemy.lastSource=source;this.addDamageNumber(enemy.position,dealt);
   if(enemy.hp<=0)this.killEnemy(enemy);return dealt;
  }
  killEnemy(enemy){
@@ -113,6 +113,8 @@ export class BattleSession{
   for(const e of [...this.enemies]){
    this.status.update(e,dt,(target,damage)=>this.damage(target,damage,'nature','status'));
    if(e.dead)continue;
+   if(e.def.behaviors.includes('summons')){e.summonTimer=(e.summonTimer??7)-dt;if(e.summonTimer<=0){e.summonTimer=8;for(let i=0;i<3;i++){this.spawnEnemy(this.registry.enemy('swarmer'),this.wave,e.path.id);this.waves.active++}this.events.emit('onBossSummoned',{enemy:e,count:3})}}
+   if(e.def.behaviors.includes('shockwave')){e.shockTimer=(e.shockTimer??6)-dt;if(e.shockTimer<=0){e.shockTimer=6;this.effect(e.position,0xe0b4ef,2.6);this.events.emit('onEnemyShockwave',{enemy:e})}}
    if(e.def.behaviors.includes('heals')){e.supportTimer-=dt;if(e.supportTimer<=0){e.supportTimer=4;for(const other of this.enemies)if(other!==e&&other.position.distanceTo(e.position)<3&&!other.dead)other.hp=Math.min(other.maxHp,other.hp+16)}}
    if(e.def.behaviors.includes('shields')){e.supportTimer-=dt;if(e.supportTimer<=0){e.supportTimer=5;for(const other of this.enemies)if(other!==e&&other.position.distanceTo(e.position)<2.5)this.status.apply(other,'shield')}}
    const slow=this.status.multiplier(e),stunned=this.status.prevented(e);if(!stunned)e.progress=Math.min(1,e.progress+(e.speed*slow*dt)/Math.max(1,e.path.curve.getLength()));

@@ -85,9 +85,13 @@ export class BattleSession{
  }
  isRevealed(enemy){return this.towers.some(t=>t.def.id==='sunwell'&&t.model.position.distanceTo(enemy.position)<t.range+2)}
  fire(tower,target){
-  const start=tower.model.position.clone();start.y+=1.7;const color=tower.def.id==='sunwell'?0xffdc8b:tower.def.id==='aether'?0xb7a6ff:0x9fe1ae;
-  const projectile=this.projectilePool.acquire({start,target,tower,speed:10,damage:tower.damage,life:2,color});
-  this.projectiles.push(projectile);this.events.emit('onProjectileFired',{tower,target,projectile});
+  const start=tower.model.position.clone();start.y+=1.7;
+  const projectileId=tower.def.id==='sunwell'||tower.def.id==='emberbloom'?'sunwellFlare':tower.def.id==='aether'||tower.def.id==='moonwell'?'aetherShard':'verdantBolt';
+  const definition=this.registry.data.projectiles[projectileId]||this.registry.data.projectiles.verdantBolt;
+  const color=parseInt(definition.color.replace('#',''),16);
+  const projectile=this.projectilePool.acquire({start,target,tower,speed:definition.speed,damage:tower.damage,life:2,color,definition});
+  projectile.definition=definition;
+  this.projectiles.push(projectile);this.events.emit('onProjectileFired',{tower,target,projectile,definition});
  }
  hit(projectile){
   const t=projectile.tower,enemy=projectile.target;if(!enemy||enemy.dead)return;

@@ -1,8 +1,8 @@
 {
-  "version": "0.50.0",
+  "version": "0.51.0",
   "design": {
-    "worldWidth": 30,
-    "worldDepth": 19,
+    "worldWidth": 40,
+    "worldDepth": 26,
     "baseResolution": [
       1920,
       864

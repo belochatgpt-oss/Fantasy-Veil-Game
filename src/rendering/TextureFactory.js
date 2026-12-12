@@ -73,7 +73,7 @@ export class TextureFactory{
  material(kind,options={}){
   const maps=this.get(kind,options.resolution||1024);
   const material=new THREE.MeshPhysicalMaterial({map:maps.map,normalMap:maps.normalMap,roughnessMap:maps.roughnessMap,bumpMap:options.bump===false?null:maps.bumpMap,bumpScale:options.bumpScale??.035,emissiveMap:options.emissive?maps.emissiveMap:null,roughness:options.roughness??.82,metalness:options.metalness??0,clearcoat:options.clearcoat??.08,clearcoatRoughness:.55,normalScale:new THREE.Vector2(.22,.22),color:options.color||0xffffff,emissive:options.emissive||0x000000,emissiveIntensity:options.emissiveIntensity||0,side:options.side||THREE.FrontSide});
-  if(options.wind){material.onBeforeCompile=shader=>{shader.uniforms.uVeilWind={value:0};shader.vertexShader='uniform float uVeilWind;\\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\ntransformed.x += sin(position.y*1.7 + uVeilWind + position.x*1.1) * 0.045 * max(0.0, position.y);');material.userData.windShader=shader};material.customProgramCacheKey=()=> 'veil-wind-v1'}
+  if(options.wind){material.onBeforeCompile=shader=>{shader.uniforms.uVeilWind={value:0};shader.vertexShader='uniform float uVeilWind;\n'+shader.vertexShader;shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x += sin(position.y*1.7 + uVeilWind + position.x*1.1) * 0.045 * max(0.0, position.y);');material.userData.windShader=shader};material.customProgramCacheKey=()=> 'veil-wind-v1'}
   return material;
  }
  dispose(){for(const maps of this.cache.values())Object.values(maps).forEach(t=>t.dispose());this.cache.clear()}

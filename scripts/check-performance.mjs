@@ -21,7 +21,7 @@ for (const [label, pattern] of hotLoopAntiPatterns) {
 
 const renderer = read('src/rendering/Renderer3D.js');
 assert(renderer.includes('composer.setPixelRatio(this.pixelRatio)'), 'Composer must use the renderer pixel ratio');
-assert(renderer.includes('setMapBounds(width,depth,camera)'), 'Renderer must expose map-aware camera bounds');
+assert(renderer.includes('setMapBounds(width,depth,camera='), 'Renderer must expose map-aware camera bounds');
 assert(renderer.includes('updateDynamicResolution'), 'Dynamic resolution controller is missing');
 assert(renderer.includes('renderer.info.render.calls'), 'Profiler must read Three.js draw-call statistics');
 assert(renderer.includes('renderer.info.render.triangles'), 'Profiler must read triangle statistics');

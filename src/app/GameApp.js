@@ -47,6 +47,7 @@ export class GameApp{
    this.runSave=this.readRun();this.hasSave=!!this.runSave&&this.runSave.heart>0;$('continue-expedition').hidden=!this.hasSave;
    this.state.set('Menu',true);
    this.renderer.onQualityFallback=name=>{this.profile.settings.quality=name;this.progression.updateSettings({quality:name});this.ui?.toast('RENDER QUALITY ADJUSTED TO '+name+' TO STABILISE FRAME RATE')};
+   this.renderer.onPerformanceNotice=message=>this.ui?.toast('RENDER SCALE '+message+' · TEXTURE DETAIL PRESERVED');
    this.loop=new FixedLoop((dt)=>this.update(dt),(alpha,delta)=>this.draw(alpha,delta),{step:1/60,maxFrame:.12});this.loop.start();
    this.progress(1,'THE REALM IS READY','The Heartroot is waiting.');
    setTimeout(()=>$('boot-screen').hidden=true,220);
@@ -146,7 +147,9 @@ export class GameApp{
  debugSpawn(){if(this.session){const def=this.registry.enemy('brute');this.session.spawnEnemy(def,this.session.wave+1);this.session.waves.active++;this.ui.toast('DEBUG · ROOTBOUND BRUTE SPAWNED')}}
  debugSkipWave(){if(this.session){this.session.waves.queue=[];for(const e of [...this.session.enemies])this.session.killEnemy(e);this.session.waves.active=0;this.session.waves.checkClear(({wave,reward})=>this.session.clearWave(reward,wave));this.ui.toast('DEBUG · WAVE SKIPPED')}}
  update(dt){
+  const simulationStart=performance.now();
   if(this.session){this.world.update(dt,performance.now());this.session.update(dt,performance.now());}
+  this.renderer?.recordSimulationCPU(performance.now()-simulationStart);
   if(this.introProgress<1&&this.state.current==='Playing'){this.introProgress=Math.min(1,this.introProgress+dt/2.4);this.renderer.cameraController.setZoom(.84+.16*this.introProgress)}
   if(this.session&&performance.now()-this.lastHud>300){this.ui.refreshHUD();this.lastHud=performance.now()}
  }

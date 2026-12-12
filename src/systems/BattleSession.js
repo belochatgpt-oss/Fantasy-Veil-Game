@@ -11,7 +11,7 @@ export class BattleSession{
   this.rng=new SeededRandom(this.map.chapter*1801+77);this.waves=new WaveSystem(this.map,registry.data.enemies,config.economy,config.difficulty,events);this.status=new StatusSystem(registry.data.statuses,events);this.abilities=new AbilitySystem(registry.data.abilities,this.status,events);
   this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.damageNumberPool=[];this.maxDamageNumbers=config.performance?.maxDamageNumbers||48;
   this.groundPaths=world.pathCurves.filter(p=>p.lane!=='air');this.airPaths=world.pathCurves.filter(p=>p.lane==='air');
-  this.statusDamageHandler=(target,damage)=>this.damage(target,damage,'nature','status');this.auraUpdateTimer=0;
+  this.statusDamageHandler=(target,damage)=>this.damage(target,damage,'nature','status');this.spawnFromWave=(def,wave)=>this.spawnEnemy(def,wave);this.projectileStart=new THREE.Vector3();this.auraUpdateTimer=0;
   this.projectileGeometry=new THREE.IcosahedronGeometry(.12,1);
   this.projectilePool=new ObjectPool(
    ()=>{const mesh=new THREE.Mesh(this.projectileGeometry,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:1}));mesh.visible=false;this.world.scene.add(mesh);return {visible:false,mesh}},
@@ -99,7 +99,7 @@ export class BattleSession{
   return false;
  }
  fire(tower,target){
-  const start=tower.model.position.clone();start.y+=1.7;
+  const start=this.projectileStart.copy(tower.model.position);start.y+=1.7;
   const projectileId=tower.def.id==='sunwell'||tower.def.id==='emberbloom'?'sunwellFlare':tower.def.id==='aether'||tower.def.id==='moonwell'?'aetherShard':'verdantBolt';
   const definition=this.registry.data.projectiles[projectileId]||this.registry.data.projectiles.verdantBolt;
   const color=parseInt(definition.color.replace('#',''),16);
@@ -141,6 +141,7 @@ export class BattleSession{
  }
  update(dt,time){
   if(this.paused||this.gameOver)return;
+  dt*=this.speed||1;
   this.elapsed+=dt;this.abilities.update(dt);this.waves.update(dt,this.spawnFromWave);
 
   // Walk backwards so removals do not skip an adjacent entity.

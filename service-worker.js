@@ -20,7 +20,7 @@ const APP_SHELL = [
   './content/maps/veiled-grove.json', './content/maps/skywater-ruins.json',
   './content/story/chapter-01.json', './content/story/chapter-02.json'
 ];
-const isAppCode = (url) => /\\.(?:html|css|js|json|webmanifest|svg)$/.test(url.pathname);
+const isAppCode = (url) => /\.(?:html|css|js|json|webmanifest|svg)$/.test(url.pathname);
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);

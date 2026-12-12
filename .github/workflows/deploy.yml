@@ -56,6 +56,23 @@ jobs:
           PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Build self-contained page styles
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          html_path = Path("index.html")
+          html = html_path.read_text(encoding="utf-8")
+          css = Path("styles.css").read_text(encoding="utf-8")
+          link = '<link rel="stylesheet" href="./styles.css">'
+          if link in html:
+              html = html.replace(link, '<style id="fantasy-veil-bundled-styles">\\n' + css + '\\n</style>')
+          elif 'id="fantasy-veil-bundled-styles"' not in html:
+              raise SystemExit("Could not find stylesheet insertion point in index.html")
+          if 'id="fantasy-veil-bundled-styles"' not in html:
+              raise SystemExit("Bundled stylesheet was not inserted")
+          html_path.write_text(html, encoding="utf-8")
+          print(f"Embedded {len(css)} CSS characters into the deployed HTML.")
+          PY
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:

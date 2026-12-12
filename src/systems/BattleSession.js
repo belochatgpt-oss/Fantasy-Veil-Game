@@ -11,7 +11,7 @@ export class BattleSession{
   this.rng=new SeededRandom(this.map.chapter*1801+77);this.waves=new WaveSystem(this.map,registry.data.enemies,config.economy,config.difficulty,events);this.status=new StatusSystem(registry.data.statuses,events);this.abilities=new AbilitySystem(registry.data.abilities,this.status,events);
   this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.damageNumberPool=[];this.maxDamageNumbers=config.performance?.maxDamageNumbers||48;
   this.groundPaths=world.pathCurves.filter(p=>p.lane!=='air');this.airPaths=world.pathCurves.filter(p=>p.lane==='air');
-  this.statusDamageHandler=(target,damage)=>this.damage(target,damage,'nature','status');this.spawnFromWave=(def,wave)=>this.spawnEnemy(def,wave);this.projectileStart=new THREE.Vector3();this.auraUpdateTimer=0;
+  this.statusDamageHandler=(target,damage)=>this.damage(target,damage,'nature','status');this.spawnFromWave=(def,wave)=>this.spawnEnemy(def,wave);this.waveClearHandler=result=>this.clearWave(result.reward,result.wave);this.projectileStart=new THREE.Vector3();this.auraUpdateTimer=0;
   this.projectileGeometry=new THREE.IcosahedronGeometry(.12,1);
   this.projectileMaterial=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:.96,depthWrite:false});
   this.projectileBatch=new THREE.InstancedMesh(this.projectileGeometry,this.projectileMaterial,config.performance?.maxProjectiles||256);
@@ -255,7 +255,7 @@ export class BattleSession{
    if(n.life<=0){n.sprite.visible=false;this.damageNumberPool.push(n);this.damageNumbers.splice(i,1)}
   }
 
-  this.waves.checkClear(({wave,reward})=>this.clearWave(reward,wave));
+  this.waves.checkClear(this.waveClearHandler);
   this.comboTime-=dt;if(this.comboTime<=0)this.combo=0;
   if(this.autoStart&&!this.waves.running&&this.waves.wave>0)this.startWave(false);
  }

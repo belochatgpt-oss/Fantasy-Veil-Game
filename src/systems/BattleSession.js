@@ -13,10 +13,16 @@ export class BattleSession{
   this.groundPaths=world.pathCurves.filter(p=>p.lane!=='air');this.airPaths=world.pathCurves.filter(p=>p.lane==='air');
   this.statusDamageHandler=(target,damage)=>this.damage(target,damage,'nature','status');this.spawnFromWave=(def,wave)=>this.spawnEnemy(def,wave);this.projectileStart=new THREE.Vector3();this.auraUpdateTimer=0;
   this.projectileGeometry=new THREE.IcosahedronGeometry(.12,1);
+  this.projectileMaterial=new THREE.MeshBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:.96,depthWrite:false});
+  this.projectileBatch=new THREE.InstancedMesh(this.projectileGeometry,this.projectileMaterial,config.performance?.maxProjectiles||256);
+  this.projectileBatch.name='FantasyVeilProjectileBatch';this.projectileBatch.frustumCulled=false;
+  this.projectileBatch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);this.world.scene.add(this.projectileBatch);
+  this.projectileDummy=new THREE.Object3D();this.projectileColor=new THREE.Color();
+  this.projectileColorAtIndex=new Int32Array(config.performance?.maxProjectiles||256);this.projectileColorAtIndex.fill(-1);
   this.projectilePool=new ObjectPool(
-   ()=>{const mesh=new THREE.Mesh(this.projectileGeometry,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:1}));mesh.visible=false;this.world.scene.add(mesh);return {visible:false,mesh}},
-   (p,data)=>{p.visible=true;p.mesh.visible=true;p.mesh.material.color.setHex(data.color);p.mesh.position.copy(data.start);p.target=data.target;p.tower=data.tower;p.speed=data.speed;p.damage=data.damage;p.life=data.life;p.color=data.color;p.dead=false},
-   32
+   ()=>({position:new THREE.Vector3(),visible:false}),
+   (p,data)=>{p.visible=true;p.position.copy(data.start);p.target=data.target;p.tower=data.tower;p.speed=data.speed;p.damage=data.damage;p.life=data.life;p.color=data.color;p.dead=false},
+   64
   );
   this.effectGeometry=new THREE.TorusGeometry(.35,.035,6,24);
   this.effectPool=new ObjectPool(
@@ -206,11 +212,29 @@ export class BattleSession{
   for(let i=this.projectiles.length-1;i>=0;i--){
    const p=this.projectiles[i],target=p.target;
    if(!target||target.dead||p.life<=0){this.projectilePool.release(p);p.dead=true;this.projectiles.splice(i,1);continue}
-   const dx=target.position.x-p.mesh.position.x,dy=target.position.y+.6-p.mesh.position.y,dz=target.position.z-p.mesh.position.z;
+   const dx=target.position.x-p.position.x,dy=target.position.y+.6-p.position.y,dz=target.position.z-p.position.z;
    const distanceSq=dx*dx+dy*dy+dz*dz,step=p.speed*dt,stepLimit=step+.12;
    if(distanceSq<=stepLimit*stepLimit){this.hit(p);this.projectilePool.release(p);p.dead=true;this.projectiles.splice(i,1)}
-   else{const inv=step/Math.sqrt(distanceSq);p.mesh.position.x+=dx*inv;p.mesh.position.y+=dy*inv;p.mesh.position.z+=dz*inv;p.life-=dt}
+   else{const inv=step/Math.sqrt(distanceSq);p.position.x+=dx*inv;p.position.y+=dy*inv;p.position.z+=dz*inv;p.life-=dt}
   }
+
+  // One instanced draw call renders every active projectile.
+  const projectileCount=Math.min(this.projectiles.length,this.projectileBatch.instanceMatrix.count),projectileDummy=this.projectileDummy;
+  let projectileColorsDirty=false;
+  for(let i=0;i<projectileCount;i++){
+   const projectile=this.projectiles[i];
+   projectileDummy.position.copy(projectile.position);
+   projectileDummy.rotation.set(time*.001+projectile.life,time*.0013,0);
+   projectileDummy.scale.setScalar(.9);projectileDummy.updateMatrix();
+   this.projectileBatch.setMatrixAt(i,projectileDummy.matrix);
+   if(this.projectileColorAtIndex[i]!==projectile.color){
+    this.projectileColor.setHex(projectile.color);this.projectileBatch.setColorAt(i,this.projectileColor);
+    this.projectileColorAtIndex[i]=projectile.color;projectileColorsDirty=true;
+   }
+  }
+  this.projectileBatch.count=projectileCount;
+  if(projectileCount)this.projectileBatch.instanceMatrix.needsUpdate=true;
+  if(projectileColorsDirty&&this.projectileBatch.instanceColor)this.projectileBatch.instanceColor.needsUpdate=true;
 
   for(let i=this.effects.length-1;i>=0;i--){
    const e=this.effects[i];e.life-=dt;e.mesh.scale.setScalar(1+(1-e.life/e.max)*e.scale*2);e.mesh.material.opacity=Math.max(0,e.life/e.max)*.75;
@@ -237,7 +261,7 @@ export class BattleSession{
   for(const t of this.towers)this.wardFactory.remove(t.model);
   this.projectilePool.releaseAll();this.effectPool.releaseAll();
   for(const pool of [this.projectilePool,this.effectPool])for(const item of pool.free){this.world.scene.remove(item.mesh);item.mesh.material.dispose()}
-  this.projectileGeometry.dispose();this.effectGeometry.dispose();this.projectilePool.free.length=0;this.effectPool.free.length=0;
+  this.world.scene.remove(this.projectileBatch);this.projectileGeometry.dispose();this.projectileMaterial.dispose();this.effectGeometry.dispose();this.projectilePool.free.length=0;this.effectPool.free.length=0;
   for(let i=0;i<this.damageNumbers.length;i++){const n=this.damageNumbers[i];this.world.scene.remove(n.sprite);n.texture.dispose();n.material.dispose()}
   for(let i=0;i<this.damageNumberPool.length;i++){const n=this.damageNumberPool[i];this.world.scene.remove(n.sprite);n.texture.dispose();n.material.dispose()}
   this.damageNumbers.length=0;this.damageNumberPool.length=0;

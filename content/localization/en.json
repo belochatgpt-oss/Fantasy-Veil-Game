@@ -1,0 +1,11 @@
+{
+  "brand":"FANTASY VEIL",
+  "chapter":"CHAPTER I · THE VEILBOUND GROVE",
+  "subtitle":"WHISPERS OF THE GROVE",
+  "menu":{"begin":"BEGIN EXPEDITION","continue":"CONTINUE EXPEDITION","realms":"REALMS","codex":"FIELD CODEX","talents":"TALENTS","settings":"SETTINGS","howto":"HOW TO PLAY"},
+  "states":{"loading":"AWAKENING THE REALM","menu":"REALM MENU","playing":"EXPEDITION IN PROGRESS","paused":"EXPEDITION PAUSED","victory":"THE HEARTROOT ENDURES","defeat":"THE GROVE HAS FALLEN"},
+  "hud":{"heart":"HEARTROOT","essence":"ESSENCE","wave":"EXPEDITION","wards":"GUARDIAN WARDS","preview":"NEXT RIFT WAVE","beginWave":"BEGIN WAVE","target":"TARGET"},
+  "actions":{"resume":"RESUME EXPEDITION","restart":"EXPEDITION AGAIN","sell":"SELL WARD","upgrade":"UPGRADE","callEarly":"CALL WAVE EARLY · BONUS ESSENCE"},
+  "abilities":{"rootSnare":"ROOT SNARE","sunburst":"SUNBURST","veilShift":"VEIL SHIFT"},
+  "messages":{"noEssence":"NOT ENOUGH ESSENCE","slotUsed":"THIS STONE ALREADY HOLDS A WARD","waveCleared":"WAVE CLEARED · ESSENCE RECOVERED","rotate":"TURN YOUR DEVICE · LANDSCAPE IS RECOMMENDED","webgl":"Your browser could not create a WebGL 2 renderer. Try a browser with WebGL 2 enabled."}
+}

@@ -1,5 +1,5 @@
 {
-  "version": "0.51.0",
+  "version": "0.60.0",
   "design": {
     "worldWidth": 40,
     "worldDepth": 26,
@@ -80,12 +80,26 @@
     "drsUpFrames": 210,
     "maxDamageNumbers": 48,
     "maxEnemyHealthBars": 256,
-    "maxProjectiles": 256
+    "maxProjectiles": 256,
+    "max2dDpr": 3
   },
   "audio": {
     "master": 0.7,
     "music": 0.35,
     "effects": 0.65,
     "ambient": 0.3
+  },
+  "worldShell": {
+    "margin": 36,
+    "terrainBuffer": 10,
+    "treeCount": 190,
+    "mountainCount": 34,
+    "forestDensity": 1
+  },
+  "cameraModes": {
+    "default": "free25d",
+    "twoDFitPadding": 0.08,
+    "bakeVersion": 3,
+    "bakeMaxDimension": 4096
   }
 }

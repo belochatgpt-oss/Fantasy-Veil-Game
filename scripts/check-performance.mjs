@@ -33,7 +33,8 @@ assert(camera.includes('minPitch') && camera.includes('maxPitch'), 'Camera pitch
 assert(camera.includes('edgeMarginX') && camera.includes('edgeMarginZ'), 'Camera pan must be clamped to map bounds');
 
 const enemies = read('src/rendering/EnemyFactory.js');
-assert(enemies.includes('new THREE.InstancedMesh(this.healthGeometry'), 'Enemy health bars must be instanced');
+assert(enemies.includes('makeBatch(this.healthGeometry,this.healthBackMaterial') && enemies.includes('makeBatch(this.healthGeometry,this.healthFillMaterial'), 'Enemy health bars must be instanced');
+assert(enemies.includes('coreBatches') && enemies.includes('new THREE.InstancedMesh(geometry,material,capacity)'), 'Enemy model parts must be batched by type');
 assert(enemies.includes('updateHealthBars()'), 'Instanced health-bar updater is missing');
 assert(!enemies.includes('new THREE.CanvasTexture'), 'Enemy health bars must not create a canvas texture per enemy');
 
@@ -41,6 +42,9 @@ const world = read('src/rendering/DioramaWorld.js');
 assert(world.includes('buildSurroundings()'), 'Finite surrounding environment is missing');
 assert(world.includes('new THREE.InstancedMesh(foamGeo'), 'Water foam must be batched');
 assert(world.includes('new THREE.InstancedMesh(geo,mat,count)'), 'Environment scatter must be instanced');
+assert(battle.includes('new THREE.InstancedMesh(this.projectileGeometry'), 'Projectiles must render through an instanced batch');
+assert(battle.includes('projectileBatch.count=projectileCount'), 'Projectile batch count must follow the active projectile pool');
+assert(config.performance.maxProjectiles >= 100, 'Projectile instance capacity must support large encounters');
 
 const loop = read('src/core/FixedLoop.js');
 assert(loop.includes("document.addEventListener('visibilitychange'"), 'Fixed loop must handle tab visibility');

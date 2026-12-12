@@ -85,16 +85,18 @@ export class BattleSession{
  }
  chooseTarget(tower){
   const canAir=tower.behaviours.antiAir||tower.def.damageType==='arcane',mode=tower.targetMode||this.targetMode;
-  const tx=tower.model.position.x,ty=tower.model.position.y,tz=tower.model.position.z;
+  const tx=tower.model.position.x,ty=tower.model.position.y,tz=tower.model.position.z,rangeSq=tower.range*tower.range;
   let best=null,bestScore=mode==='last'?Infinity:-Infinity;
   for(let i=0;i<this.enemies.length;i++){
    const enemy=this.enemies[i];if(enemy.dead||enemy.reached||(!canAir&&enemy.air))continue;
+   const dx=enemy.position.x-tx,dy=enemy.position.y-ty,dz=enemy.position.z-tz,distanceSq=dx*dx+dy*dy+dz*dz;
+   if(distanceSq>rangeSq)continue;
    if(enemy.def.behaviors.includes('stealth')&&!this.isRevealed(enemy))continue;
    let score=0;
    if(mode==='first'||mode==='last')score=enemy.progress;
    else if(mode==='strongest')score=enemy.hp;
    else if(mode==='weakest')score=-enemy.hp;
-   else{const dx=enemy.position.x-tx,dy=enemy.position.y-ty,dz=enemy.position.z-tz;score=-(dx*dx+dy*dy+dz*dz)}
+   else score=-distanceSq;
    if(!best||(mode==='last'?score<bestScore:score>bestScore)){best=enemy;bestScore=score}
   }
   return best;

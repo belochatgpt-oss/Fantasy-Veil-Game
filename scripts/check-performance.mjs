@@ -26,6 +26,9 @@ assert(renderer.includes('setMapBounds(width,depth,camera='), 'Renderer must exp
 assert(renderer.includes('updateDynamicResolution'), 'Dynamic resolution controller is missing');
 assert(renderer.includes('renderer.info.render.calls'), 'Profiler must read Three.js draw-call statistics');
 assert(renderer.includes('renderer.info.render.triangles'), 'Profiler must read triangle statistics');
+assert(renderer.includes('recordSimulationCPU(milliseconds)'), 'Profiler must accept simulation CPU timings');
+assert(renderer.includes('CPU sim '), 'Profiler must display simulation CPU separately from render CPU');
+assert(renderer.includes('const frameMs=this.lastRenderTime?Math.max(0,wallTime-this.lastRenderTime)'), 'Profiler must use wall-clock frame intervals, not a capped simulation delta');
 
 const camera = read('src/rendering/CameraController.js');
 assert(camera.includes('worldPointAt'), 'Camera pan must be ground-plane unprojected');
@@ -37,6 +40,7 @@ const enemies = read('src/rendering/EnemyFactory.js');
 assert(enemies.includes('makeBatch(this.healthGeometry,this.healthBackMaterial') && enemies.includes('makeBatch(this.healthGeometry,this.healthFillMaterial'), 'Enemy health bars must be instanced');
 assert(enemies.includes('coreBatches') && enemies.includes('new THREE.InstancedMesh(geometry,material,capacity)'), 'Enemy model parts must be batched by type');
 assert(enemies.includes('updateHealthBars()'), 'Instanced health-bar updater is missing');
+assert(enemies.includes('const last=this.active.length-1') && enemies.includes('this.active.pop()'), 'Enemy handle removal must use swap-remove');
 assert(!enemies.includes('new THREE.CanvasTexture'), 'Enemy health bars must not create a canvas texture per enemy');
 
 const world = read('src/rendering/DioramaWorld.js');

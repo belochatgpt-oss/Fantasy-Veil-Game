@@ -10,7 +10,7 @@ export class DioramaWorld{
   dirt:this.tx.material('dirt',{roughness:.98}),
   stone:this.tx.material('stone',{roughness:.8,clearcoat:.15}),
   bark:this.tx.material('bark',{roughness:.88}),
-  leaves:this.tx.material('leaves',{roughness:.72,clearcoat:.18}),
+  leaves:this.tx.material('leaves',{roughness:.72,clearcoat:.18,wind:true}),
   gold:this.tx.material('gold',{roughness:.24,metalness:.72,clearcoat:.8}),
   crystal:this.tx.material('crystal',{roughness:.16,metalness:.12,clearcoat:1,emissive:0x8b65dd,emissiveIntensity:.5}),
   water:this.tx.material('water',{roughness:.12,metalness:.2,clearcoat:1})
@@ -119,7 +119,7 @@ export class DioramaWorld{
  buildLightShafts(){
   for(let i=0;i<7;i++){let x=this.rng.range(-12,12),z=this.rng.range(-7,7);const beam=new THREE.Mesh(new THREE.CylinderGeometry(.45,1.15,10,12,1,true),new THREE.MeshBasicMaterial({color:0xe4e9ba,transparent:true,opacity:.055,depthWrite:false,side:THREE.DoubleSide}));beam.position.set(x,5,z);this.groups.decor.add(beam);this.animated.push({object:beam,kind:'beam',phase:this.rng.range(0,6)})}
  }
- update(dt,time){this.animated.forEach(a=>{if(a.kind==='sway')a.object.rotation.z=a.base+Math.sin(time*.0007+a.phase)*.055;if(a.kind==='canopy')a.object.rotation.z=Math.sin(time*.00045+a.phase)*.025;if(a.kind==='heart')a.object.scale.setScalar(1+Math.sin(time*.002)*.045);if(a.kind==='orbit'){a.object.rotation.y+=dt*a.speed;a.object.rotation.x+=dt*a.speed*.3}if(a.kind==='foam')a.object.scale.setScalar(.8+Math.sin(time*.002+a.phase)*.2);if(a.kind==='beam')a.object.material.opacity=.035+Math.sin(time*.0005+a.phase)*.02});
+ update(dt,time){const wind=this.materials.leaves.userData.windShader;if(wind)wind.uniforms.uVeilWind.value=time*.001;this.animated.forEach(a=>{if(a.kind==='sway')a.object.rotation.z=a.base+Math.sin(time*.0007+a.phase)*.055;if(a.kind==='canopy')a.object.rotation.z=Math.sin(time*.00045+a.phase)*.025;if(a.kind==='heart')a.object.scale.setScalar(1+Math.sin(time*.002)*.045);if(a.kind==='orbit'){a.object.rotation.y+=dt*a.speed;a.object.rotation.x+=dt*a.speed*.3}if(a.kind==='foam')a.object.scale.setScalar(.8+Math.sin(time*.002+a.phase)*.2);if(a.kind==='beam')a.object.material.opacity=.035+Math.sin(time*.0005+a.phase)*.02});
   this.water.forEach((m,i)=>{m.material.normalMap.offset.x=(time*.000025)*(i?1:-1);m.position.y=-.065+Math.sin(time*.001+i)*.025});
  }
  dispose(){this.scene.remove(this.root);this.root.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose()}})}

@@ -152,7 +152,7 @@ export class Render2DFixed extends RenderBackend{
   this.image=null;this.mapRect={x:0,y:0,width:1,height:1};this.viewWidth=1;this.viewHeight=1;this.dpr=1;
   this.worldW=1;this.worldD=1;this.frameMs=16.67;this.fps=60;this.frames=0;this.frameClock=0;this.lastTime=0;
   this.spriteCount=0;this.canvasOps=0;this.drawList=[];this.drawList.sort(this.sortEntities);
-  this.enemySprites=new Map();this.wardSprites=new Map();this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});this.profilerVisible=false;
+  this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});this.profilerVisible=false;
   this.margin=this.config.cameraModes?.twoDFrameMargin??8;this.point={x:0,y:0};
   this.profiler=document.createElement('div');this.profiler.hidden=true;
   this.profiler.style.cssText='position:fixed;z-index:145;left:10px;top:10px;padding:9px 12px;border:1px solid #d7bd7b99;border-radius:6px;background:#06180ff0;color:#efe3c5;font:700 10px/1.55 ui-monospace,monospace;white-space:pre;pointer-events:none';
@@ -164,7 +164,7 @@ export class Render2DFixed extends RenderBackend{
   const bakeVersion=this.config.cameraModes?.bakeVersion||MAP_BAKE_VERSION;
   const bake=await this.cache.getOrCreate(map,this.margin,async()=>makeMapBake(map,this.margin).canvas,bakeVersion);
   this.image=bake.image;this.bakeKey=bake.key;this.bakeCached=bake.cached;
-  this.buildSpriteAtlas(session);this.resize();
+  await this.buildSpriteAtlas(session);this.resize();
  }
  syncEntities(session){this.session=session}
  resize(){
@@ -188,15 +188,18 @@ export class Render2DFixed extends RenderBackend{
  }
  worldToScreen(x,z,out={x:0,y:0}){return this.mapToScreen(x,z,out)}
  sortEntities(a,b){return a._fvSortY-b._fvSortY}
- buildSpriteAtlas(session){
+ async buildSpriteAtlas(session){
+  this.spriteAtlas.dispose();this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});
   const entries=[];
   const enemies=session?.registry?.data?.enemies||{};
   const towers=session?.registry?.data?.towers||{};
-  for(const id of Object.keys(enemies)){const image=makeEnemySprite(id);this.enemySprites.set(id,image);entries.push({key:'enemy:'+id,image})}
+  for(const id of Object.keys(enemies)){const image=makeEnemySprite(id);entries.push({key:'enemy:'+id,image})}
   for(const id of Object.keys(towers))for(let tier=1;tier<=3;tier++){
-   const image=makeWardSprite(id,tier);this.wardSprites.set(id+':'+tier,image);entries.push({key:'ward:'+id+':'+tier,image});
+   const image=makeWardSprite(id,tier);entries.push({key:'ward:'+id+':'+tier,image});
   }
-  this.spriteAtlas.build(entries);
+  const spriteVersion=this.config.cameraModes?.spriteBakeVersion||1;
+  const ids=entries.map(entry=>entry.key).sort().join('|');
+  await this.spriteAtlas.buildCached('sprite-atlas-v'+spriteVersion+'-'+ids,entries);
  }
  drawSprite(key,x,y,width,height){
   const frame=this.spriteAtlas.frames.get(key);if(!frame)return false;
@@ -276,6 +279,7 @@ export class Render2DFixed extends RenderBackend{
    '\nCPU CANVAS '+cpu.toFixed(2)+' ms'+
    '\nCANVAS OPS '+this.canvasOps+' · SPRITES '+this.spriteCount+
    '\nATLAS '+this.spriteAtlas.frames.size+' SPRITES · '+(this.spriteAtlas.canvas.width*this.spriteAtlas.canvas.height*4/1048576).toFixed(1)+' MB'+
+   ' · '+(this.spriteAtlas.cached?'CACHED':'BAKED')+
    '\nMAP BAKE '+(this.bakeCached?'INDEXEDDB CACHE':'GENERATED')+
    '\nBAKE KEY '+String(this.bakeKey||'').slice(0,42);
  }
@@ -284,6 +288,6 @@ export class Render2DFixed extends RenderBackend{
  async setWorld(map,world,session){this.image?.close?.();this.image=null;return this.init(map,world,session)}
  dispose(){
   this.resizeObserver?.disconnect();this.image?.close?.();this.image=null;this.cache.dispose();
-  this.enemySprites.clear();this.wardSprites.clear();this.spriteAtlas.dispose();this.profiler.remove();
+  this.spriteAtlas.dispose();this.profiler.remove();
  }
 }

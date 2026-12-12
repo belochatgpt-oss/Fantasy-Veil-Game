@@ -115,7 +115,7 @@ export class CameraController {
 
   onPointerDown(event) {
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    this.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY });
     try { this.canvas.setPointerCapture(event.pointerId); } catch (_) {}
 
     if (this.pointers.size === 1) {
@@ -176,8 +176,8 @@ export class CameraController {
     const dx = event.clientX - this.lastX;
     const dy = event.clientY - this.lastY;
     if (!this.gestureMoved && Math.hypot(
-      event.clientX - (pointer.startX ?? event.clientX),
-      event.clientY - (pointer.startY ?? event.clientY)
+      event.clientX - pointer.startX,
+      event.clientY - pointer.startY
     ) > this.dragThreshold) this.gestureMoved = true;
     if (Math.abs(dx) + Math.abs(dy) < 0.25) return;
 

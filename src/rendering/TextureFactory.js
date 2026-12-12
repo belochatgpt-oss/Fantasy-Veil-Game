@@ -128,8 +128,9 @@ export class TextureFactory{
   return bytes;
  }
  dispose(){
-  for(const maps of this.cache.values())Object.values(maps).forEach(t=>t.dispose());
-  for(const texture of this.emissiveCache.values())texture.dispose();
+  const textures=new Set();for(const maps of this.cache.values())for(const texture of Object.values(maps))textures.add(texture);
+  for(const texture of this.emissiveCache.values())textures.add(texture);
+  for(const texture of textures)texture.dispose();
   this.cache.clear();this.emissiveCache.clear();
  }
 }

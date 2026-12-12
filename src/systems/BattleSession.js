@@ -52,7 +52,7 @@ export class BattleSession{
  killEnemy(enemy){
   if(enemy.dead)return;enemy.dead=true;this.essence+=enemy.def.reward||this.config.economy.killReward;this.kills++;this.combo++;this.comboTime=2.1;this.effect(enemy.position,enemy.def.id==='boss'?0xe7c785:0xa5e4bf,enemy.def.id==='boss'?2.5:1);
   this.events.emit('onEnemyKilled',{enemyId:enemy.def.id,enemy,combo:this.combo});this.progression?.encounter(enemy.def.id);
-  if(enemy.def.splitInto){for(let i=0;i<3;i++)this.spawnEnemy(this.registry.enemy(enemy.def.splitInto),this.wave,enemy.path.id)}
+  if(enemy.def.splitInto){for(let i=0;i<3;i++){this.spawnEnemy(this.registry.enemy(enemy.def.splitInto),this.wave,enemy.path.id);this.waves.active++}}
   this.enemyFactory.dispose(enemy.model);this.enemies=this.enemies.filter(e=>e!==enemy);this.waves.onEnemyRemoved();this.essenceChanged();
  }
  spawnEnemy(def,wave,pathId=null){
@@ -125,7 +125,7 @@ export class BattleSession{
  finish(victory){if(this.gameOver)return;this.gameOver=true;this.paused=false;const stars=victory?this.progression?.complete(this.map.chapter,this.wave,this.heart)||3:Math.max(0,Math.ceil(this.heart/this.maxHeart*3));this.events.emit('onExpeditionEnd',{victory,stars,wave:this.wave,kills:this.kills,heart:this.heart,essence:this.essence})}
  essenceChanged(){this.events.emit('onEssenceChanged',{essence:this.essence,heart:this.heart,wave:this.wave})}
  snapshot(){return{mapId:this.map.id,wave:this.wave,heart:this.heart,essence:this.essence,kills:this.kills,towers:this.towers.map(t=>({towerId:t.def.id,slotIndex:t.slotIndex,level:t.level,branch:t.branch,damage:t.damage,range:t.range,fireRate:t.fireRate}))}}
- restore(data){if(!data)return;this.heart=data.heart||this.heart;this.essence=data.essence||this.essence;this.kills=data.kills||0;for(const t of data.towers||[]){const ok=this.placeWard(t.slotIndex,t.towerId);if(ok){const ward=this.towers[this.towers.length-1];while(ward.level<t.level)this.upgradeTower(ward,t.level===3?(t.branch||'A'):null)}}}
+ restore(data){if(!data)return;const savedEssence=data.essence??this.essence;this.heart=data.heart||this.heart;this.essence=savedEssence;this.kills=data.kills||0;for(const t of data.towers||[]){const ok=this.placeWard(t.slotIndex,t.towerId);if(ok){const ward=this.towers[this.towers.length-1];while(ward.level<t.level){const branch=t.level===3?(t.branch||'A'):null;const result=this.upgradeTower(ward,branch);if(result!==true)break}}}this.essence=savedEssence;this.essenceChanged()}
  setAutoStart(value){this.autoStart=value;this.events.emit('onAutoStart',{value})}
  dispose(){for(const e of this.enemies)this.enemyFactory.dispose(e.model);for(const t of this.towers)this.wardFactory.remove(t.model);for(const p of this.projectiles){this.world.scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose()}for(const e of this.effects){this.world.scene.remove(e.mesh);e.mesh.geometry.dispose();e.mesh.material.dispose()}}
 }

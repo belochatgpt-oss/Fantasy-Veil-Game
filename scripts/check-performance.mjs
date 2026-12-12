@@ -19,6 +19,7 @@ const hotLoopAntiPatterns = [
 for (const [label, pattern] of hotLoopAntiPatterns) {
   assert(!pattern.test(hotLoop), 'Hot loop contains ' + label);
 }
+assert(!hotLoop.includes('=>'), 'BattleSession hot loop must not allocate inline callbacks');
 
 const renderer = read('src/rendering/Renderer3D.js');
 assert(renderer.includes('composer.setPixelRatio(this.pixelRatio)'), 'Composer must use the renderer pixel ratio');
@@ -43,6 +44,12 @@ assert(enemies.includes('updateHealthBars()'), 'Instanced health-bar updater is 
 assert(enemies.includes('const index=group.userData.activeIndex,last=this.active.length-1') && enemies.includes('moved.userData.activeIndex=index') && enemies.includes('this.active.pop()'), 'Enemy handle removal must use constant-time swap-remove');
 assert(battle.includes('removeEnemy(enemy)') && battle.includes('moved.activeIndex=index'), 'Battle enemy removals must use constant-time swap-remove');
 assert(!enemies.includes('new THREE.CanvasTexture'), 'Enemy health bars must not create a canvas texture per enemy');
+const enemyUpdateStart = enemies.indexOf(' updateHealthBars(){');
+const enemyUpdateEnd = enemies.indexOf('\n dispose(group)', enemyUpdateStart);
+const enemyUpdate = enemies.slice(enemyUpdateStart, enemyUpdateEnd);
+assert(!enemyUpdate.includes('for(const '), 'Enemy instance updates must not allocate iterators');
+assert(!enemyUpdate.includes('const batches=['), 'Enemy instance updates must not allocate batch arrays');
+assert(enemies.includes('group.userData.activeIndex,last=this.active.length-1'), 'Enemy visual handles must use indexed swap-remove');
 
 const world = read('src/rendering/DioramaWorld.js');
 assert(world.includes('buildSurroundings()'), 'Finite surrounding environment is missing');
@@ -52,6 +59,9 @@ assert(battle.includes('new THREE.InstancedMesh(this.projectileGeometry'), 'Proj
 assert(battle.includes('projectileBatch.count=projectileCount'), 'Projectile batch count must follow the active projectile pool');
 assert(config.performance.maxProjectiles >= 100, 'Projectile instance capacity must support large encounters');
 
+const waveSystem = read('src/systems/WaveSystem.js');
+const waveUpdate = waveSystem.slice(waveSystem.indexOf(' update(dt,spawn){'), waveSystem.indexOf('\n onEnemyRemoved()', waveSystem.indexOf(' update(dt,spawn){')));
+assert(!waveUpdate.includes('.find(') && !waveUpdate.includes('.every('), 'Wave update must use an indexed queue scan');
 const loop = read('src/core/FixedLoop.js');
 assert(loop.includes("document.addEventListener('visibilitychange'"), 'Fixed loop must handle tab visibility');
 assert(loop.includes('maxCatchupSteps'), 'Fixed loop must cap catch-up work after stalls');

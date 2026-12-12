@@ -7,10 +7,10 @@ const APP_SHELL = [
   './src/core/EventBus.js','./src/core/GameState.js','./src/core/FixedLoop.js','./src/core/SeededRandom.js','./src/core/ObjectPool.js','./src/core/BehaviorRegistry.js',
   './src/content/ContentRegistry.js','./src/content/MapLoader.js',
   './src/rendering/TextureFactory.js','./src/rendering/Renderer3D.js','./src/rendering/DioramaWorld.js','./src/rendering/WardFactory.js','./src/rendering/EnemyFactory.js',
-  './src/systems/StatusSystem.js','./src/systems/WaveSystem.js','./src/systems/AbilitySystem.js','./src/systems/BattleSession.js','./src/systems/ProgressionSystem.js','./src/systems/AudioSystem.js',
+  './src/systems/StatusSystem.js','./src/systems/WaveSystem.js','./src/systems/AbilitySystem.js','./src/systems/BattleSession.js','./src/systems/ProgressionSystem.js','./src/systems/AudioSystem.js','./src/systems/StorySystem.js',
   './src/persistence/SaveManager.js','./src/ui/UIController.js',
   './content/config.json','./content/towers.json','./content/enemies.json','./content/status-effects.json','./content/abilities.json','./content/localization/en.json',
-  './content/maps/veiled-grove.json','./content/maps/skywater-ruins.json'
+  './content/maps/veiled-grove.json','./content/maps/skywater-ruins.json','./content/story/chapter-01.json','./content/story/chapter-02.json'
 ];
 self.addEventListener('install',(event)=>{
   event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting()));

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fantasy-veil-v050-shell';
+const CACHE_NAME = 'fantasy-veil-v060-render-modes';
 const THREE_CACHE = 'fantasy-veil-threejs-0180';
 
 const CORE_ASSETS = [
@@ -21,6 +21,11 @@ const OPTIONAL_ASSETS = [
   './src/core/ObjectPool.js',
   './src/core/BehaviorRegistry.js',
   './src/rendering/CameraController.js',
+  './src/rendering/RenderBackend.js',
+  './src/rendering/Render25D.js',
+  './src/rendering/Render2DFixed.js',
+  './src/rendering/RenderModeManager.js',
+  './src/rendering/MapBakeCache.js',
   './src/content/ContentRegistry.js',
   './src/content/MapLoader.js',
   './src/rendering/TextureFactory.js',

@@ -313,29 +313,36 @@ export class CameraController {
       zoom:this.camera.zoom,x:this.target.x,z:this.target.z,pitch:this.pitch,yaw:this.yaw};
     const results=[];
     try{
+      const pitches=[this.options.minPitch,this.pitch,this.options.maxPitch];
+      const yaws=[this.baseYaw-this.options.yawLimit,this.baseYaw,this.baseYaw+this.options.yawLimit];
       for(const aspect of aspects){
         const halfH=Math.max(9.4,15.2/aspect);
         this.camera.left=-halfH*aspect;this.camera.right=halfH*aspect;
         this.camera.top=halfH;this.camera.bottom=-halfH;
-        this.camera.updateProjectionMatrix();this.recomputeLimits();
-        const zooms=[this.minZoom,Math.min(this.maxZoom,this.minZoom*1.3),this.maxZoom];
-        for(let zi=0;zi<zooms.length;zi++){
-          const zoom=zooms[zi];this.camera.zoom=zoom;this.camera.updateProjectionMatrix();this.computeTargetLimits();
-          const xs=[this.targetLimits.minX,this.targetLimits.maxX],zs=[this.targetLimits.minZ,this.targetLimits.maxZ];
-          for(let xi=0;xi<2;xi++)for(let zi2=0;zi2<2;zi2++){
-            this.target.set(xs[xi],0,zs[zi2]);this.positionCamera();
-            this.projectCorners({minX:0,maxX:0,minZ:0,maxZ:0,width:0,depth:0});
-            for(let cornerIndex=0;cornerIndex<4;cornerIndex++){
-              const corner=this.cornerHits[cornerIndex];
-              if(corner.x<this.bounds.minX-.02||corner.x>this.bounds.maxX+.02||
-                 corner.z<this.bounds.minZ-.02||corner.z>this.bounds.maxZ+.02){
-                throw new Error('Camera world-shell bounds failed at aspect '+aspect+
-                  ', zoom '+zoom+', target '+xs[xi]+','+zs[zi2]+', corner '+cornerIndex);
+        for(let pi=0;pi<pitches.length;pi++)for(let yi=0;yi<yaws.length;yi++){
+          this.pitch=pitches[pi];this.yaw=yaws[yi];
+          this.camera.updateProjectionMatrix();this.positionCamera();this.recomputeLimits();
+          const zooms=[this.minZoom,Math.min(this.maxZoom,this.minZoom*1.3),this.maxZoom];
+          for(let zi=0;zi<zooms.length;zi++){
+            const zoom=zooms[zi];this.camera.zoom=zoom;this.camera.updateProjectionMatrix();this.computeTargetLimits();
+            const xs=[this.targetLimits.minX,this.targetLimits.maxX],zs=[this.targetLimits.minZ,this.targetLimits.maxZ];
+            for(let xi=0;xi<2;xi++)for(let zi2=0;zi2<2;zi2++){
+              this.target.set(xs[xi],0,zs[zi2]);this.positionCamera();
+              this.projectCorners({minX:0,maxX:0,minZ:0,maxZ:0,width:0,depth:0});
+              for(let cornerIndex=0;cornerIndex<4;cornerIndex++){
+                const corner=this.cornerHits[cornerIndex];
+                if(corner.x<this.bounds.minX-.02||corner.x>this.bounds.maxX+.02||
+                   corner.z<this.bounds.minZ-.02||corner.z>this.bounds.maxZ+.02){
+                  throw new Error('Camera world-shell bounds failed at aspect '+aspect+
+                    ', pitch '+THREE.MathUtils.radToDeg(this.pitch)+
+                    ', yaw '+THREE.MathUtils.radToDeg(this.yaw)+
+                    ', zoom '+zoom+', target '+xs[xi]+','+zs[zi2]+', corner '+cornerIndex);
+                }
               }
             }
           }
         }
-        results.push({aspect,minZoom:this.minZoom,maxZoom:this.maxZoom,
+        results.push({aspect,pitchSamples:pitches.length,yawSamples:yaws.length,
           worldWidth:this.bounds.maxX-this.bounds.minX,worldDepth:this.bounds.maxZ-this.bounds.minZ});
       }
       return results;

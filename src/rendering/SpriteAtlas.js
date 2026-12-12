@@ -40,6 +40,42 @@ export class SpriteAtlas{
   }
   return best;
  }
+ openCache(){
+  if(!('indexedDB'in window))return Promise.resolve(null);
+  if(!this.dbPromise)this.dbPromise=new Promise(resolve=>{
+   const request=indexedDB.open('fantasy-veil-sprite-atlases',1);
+   request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains('atlases'))request.result.createObjectStore('atlases')};
+   request.onsuccess=()=>resolve(request.result);request.onerror=()=>resolve(null);
+  });
+  return this.dbPromise;
+ }
+ async readCache(key){
+  const db=await this.openCache();if(!db)return null;
+  return new Promise(resolve=>{
+   const request=db.transaction('atlases','readonly').objectStore('atlases').get(key);
+   request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>resolve(null);
+  });
+ }
+ async writeCache(key){
+  const db=await this.openCache();if(!db||!this.canvas?.toBlob)return false;
+  const blob=await new Promise(resolve=>this.canvas.toBlob(resolve,'image/webp',.95));
+  if(!blob)return false;
+  const record={blob,width:this.canvas.width,height:this.canvas.height,frames:Object.fromEntries(this.frames)};
+  return new Promise(resolve=>{
+   const request=db.transaction('atlases','readwrite').objectStore('atlases').put(record,key);
+   request.onsuccess=()=>resolve(true);request.onerror=()=>resolve(false);
+  });
+ }
+ async buildCached(key,entries){
+  const cached=await this.readCache(key);
+  if(cached?.blob&&typeof createImageBitmap==='function'){
+   try{
+    this.canvas=await createImageBitmap(cached.blob);this.frames=new Map(Object.entries(cached.frames||{}));
+    this.width=cached.width;this.height=cached.height;this.cached=true;return this;
+   }catch{}
+  }
+  this.build(entries);this.cached=false;await this.writeCache(key);return this;
+ }
  build(entries){
   this.frames.clear();
   const padding=this.padding;
@@ -68,5 +104,5 @@ export class SpriteAtlas{
   return true;
  }
  get estimatedBytes(){return this.canvas?this.canvas.width*this.canvas.height*4:0}
- dispose(){this.frames.clear();this.canvas=null}
+ dispose(){this.frames.clear();this.canvas?.close?.();this.canvas=null;this.dbPromise?.then(db=>db?.close());this.dbPromise=null}
 }

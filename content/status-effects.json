@@ -1,0 +1,9 @@
+{
+  "slow":{"id":"slow","name":"Slowed","duration":2.8,"stacking":"refresh","speedMultiplier":0.55,"icon":"❄"},
+  "poison":{"id":"poison","name":"Poisoned","duration":4.5,"stacking":"refresh","damagePerSecond":5,"icon":"☘"},
+  "burn":{"id":"burn","name":"Burning","duration":3.4,"stacking":"refresh","damagePerSecond":12,"icon":"♨"},
+  "stun":{"id":"stun","name":"Stunned","duration":0.8,"stacking":"refresh","icon":"✦"},
+  "shield":{"id":"shield","name":"Shielded","duration":5,"stacking":"replace","absorb":35,"icon":"◇"},
+  "armor":{"id":"armor","name":"Armored","duration":6,"stacking":"max","damageReduction":0.25,"icon":"⬡"},
+  "weakness":{"id":"weakness","name":"Weakened","duration":4,"stacking":"refresh","damageTakenMultiplier":1.3,"icon":"◈"}
+}

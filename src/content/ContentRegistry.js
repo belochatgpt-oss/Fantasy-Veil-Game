@@ -2,7 +2,7 @@ const ROOT=new URL('../../content/',import.meta.url);
 const FILES={
   config:'config.json',towers:'towers.json',enemies:'enemies.json',
   statuses:'status-effects.json',abilities:'abilities.json',
-  grove:'maps/veiled-grove.json',skywater:'maps/skywater-ruins.json'
+  grove:'maps/veiled-grove.json',skywater:'maps/skywater-ruins.json',locale:'localization/en.json'
 };
 export class ContentRegistry {
   constructor(){this.data={};}

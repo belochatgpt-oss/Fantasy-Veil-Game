@@ -87,8 +87,7 @@ export class GameApp{
  mapList(){return [this.registry.data.grove,this.registry.data.skywater].filter(Boolean)}
  async startExpedition(mapId='veiled-grove',restore=null){
   const audioPromise=this.audio?.start();const fullPromise=this.fullscreen();const lockPromise=this.lockLandscape();this.requestWakeLock();
-  if(this.currentMapId!==mapId||!this.session||restore===null){await this.loadMap(mapId)}
-  else if(restore){await this.loadMap(mapId)}
+  await this.loadMap(mapId)
   this.session.paused=false;this.session.gameOver=false;
   if(restore)this.session.restore(restore);else this.session.essenceChanged();
   if(this.state.current!=='Playing')this.state.set('Playing',true);

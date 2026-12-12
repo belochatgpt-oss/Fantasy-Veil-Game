@@ -245,7 +245,7 @@ export class CameraController {
       if(angleDelta<-Math.PI)angleDelta+=Math.PI*2;
       const centroidY=(pair.a.y+pair.b.y)*.5;
       this.camera.zoom=THREE.MathUtils.clamp(this.startZoom*(distance/this.startDistance),this.minZoom,this.maxZoom);
-      this.yaw=THREE.MathUtils.clamp(this.startYaw+angleDelta,-this.baseYaw-this.options.yawLimit,this.baseYaw+this.options.yawLimit);
+      this.yaw=THREE.MathUtils.clamp(this.startYaw+angleDelta,this.baseYaw-this.options.yawLimit,this.baseYaw+this.options.yawLimit);
       this.pitch=THREE.MathUtils.clamp(this.startPitch+(centroidY-this.startCentroidY)*this.options.pitchSensitivity,this.options.minPitch,this.options.maxPitch);
       this.camera.updateProjectionMatrix();this.recomputeLimits();this.clampTarget();this.positionCamera();
       this.gestureMoved=true;this.renderer.lastGestureMoved=true;return;

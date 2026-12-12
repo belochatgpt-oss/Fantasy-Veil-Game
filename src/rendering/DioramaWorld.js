@@ -212,7 +212,7 @@ export class DioramaWorld{
   else{geo=new THREE.SphereGeometry(.055,7,6);mat=this.glowMaterial(0xe9d49b,0x8a6f28)}
   const inst=new THREE.InstancedMesh(geo,mat,count),dummy=new THREE.Object3D();let i=0,tries=0;
   while(i<count&&tries<count*8){tries++;const x=this.rng.range(-14,14),z=this.rng.range(-8.5,8.5);if(this.nearAnyPath(x,z,.8)||this.nearSlot(x,z,.7))continue;const y=this.heightAt(x,z),s=this.rng.range(.55,1.6);dummy.position.set(x,y+(kind==='fern'?.25:kind==='rock'?.1:kind==='mushroom'?.1:.06),z);dummy.rotation.set(this.rng.range(-.2,.2),this.rng.range(0,6),this.rng.range(-.2,.2));dummy.scale.set(s,kind==='fern'?s*1.6:s,s);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);if(kind==='flower'){const col=new THREE.Color(this.rng.pick([0xe8d18d,0xc9a7dd,0xb8dfae]));inst.setColorAt(i,col)}i++}
-  inst.count=i;inst.instanceMatrix.needsUpdate=true;inst.castShadow=kind==='rock';inst.receiveShadow=true;this.groups.decor.add(inst)
+  inst.count=i;inst.instanceMatrix.needsUpdate=true;inst.castShadow=kind==='rock';inst.receiveShadow=false;this.groups.decor.add(inst)
  }
  buildLanterns(){
   for(let i=0;i<(this.map.decor.lanterns||8);i++){const x=this.rng.range(-13,13),z=this.rng.range(-8,8);if(!this.nearAnyPath(x,z,1.2))continue;const y=this.heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);this.groups.decor.add(g);mesh(new THREE.CylinderGeometry(.05,.1,1.15,7),this.materials.bark,g,[0,.57,0]);const orb=mesh(new THREE.IcosahedronGeometry(.16,1),this.glowMaterial(0xffdfa0,0xe6a84e),g,[0,1.3,0]);if(this.lights.length<(this.q.maxDynamicLights||2)){const l=new THREE.PointLight(0xffca79,1.45,3);l.position.copy(orb.position);g.add(l);this.lights.push(l)}}

@@ -101,6 +101,7 @@
     "twoDFitPadding": 0.08,
     "bakeVersion": 3,
     "bakeMaxDimension": 4096,
-    "spriteBakeVersion": 1
+    "spriteBakeVersion": 1,
+    "twoDFrameMargin": 8
   }
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fantasy-veil-v040-shell';
+const CACHE_NAME = 'fantasy-veil-v041-shell';
 const THREE_CACHE = 'fantasy-veil-threejs-0180';
 const APP_SHELL = [
   './','./index.html','./styles.css','./src/main.js','./manifest.webmanifest',

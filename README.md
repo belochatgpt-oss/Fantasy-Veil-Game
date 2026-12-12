@@ -1,32 +1,45 @@
 # Fantasy Veil — The Game
 
-**Version 0.30 — The Realm Reawakened**
+**Version 0.40 — The Realm Reawakened**
 
-Fantasy Veil is a full-screen, landscape-first fantasy tower-defense experience for modern mobile and desktop browsers. The game is built with the browser's native Canvas API, so it does not wait for an external game-engine CDN to load.
+A mobile-first fantasy tower-defense game built as a true 2.5D Three.js diorama. The game preserves the living enchanted-grove theme and its Heartroot, Essence, Guardian Wards, and Expedition terminology while providing a reusable content-driven foundation for future story chapters, custom units, maps, and mechanics.
 
 ## Play
 
-Open the GitHub Pages website: https://belochatgpt-oss.github.io/Fantasy-Veil-Game/
+https://belochatgpt-oss.github.io/Fantasy-Veil-Game/
 
-On Android, choose **Begin New Expedition**. The game requests fullscreen and landscape orientation after that tap. For a more app-like experience, install/add the website to the home screen; its web app manifest requests a fullscreen landscape display.
+On Android, open the website in Chrome, choose **Begin Expedition**, and allow fullscreen/landscape when the browser offers it. Add the site to the home screen for an app-like launch. The first visit needs an internet connection to load the pinned Three.js 0.180.0 modules; the service worker caches the app shell and Three.js modules after they have loaded successfully once.
 
-## Version 0.30 features
+## Version 0.40 highlights
 
-- Full-screen title menu, pause screen, results screen, field codex, settings, how-to-play guide, and credits.
-- Landscape-first battlefield with a rotate-device prompt and a continue-anyway option when the browser cannot lock orientation.
-- Verdant, Sunwell, and Aether guardian wards with three upgrade levels.
-- Touch placement on glimmering build stones, wave-based defense, Essence rewards, and Heartroot health.
-- Rift Guardian boss every fifth wave.
-- Canvas-drawn forest environment, textured ancient road, ruins, Heartroot glow, projectile effects, and particle bursts.
-- Local continue save, pause/resume, 2× speed, fullscreen request, optional sound, and particle settings.
-- Service worker app-shell caching and installable web app manifest.
+- Three.js 0.180.0 / WebGL2 rendering with an orthographic tilted diorama camera, ACES tone mapping, soft shadows, SSAO, bloom, vignette and subtle tilt-shift finishing.
+- Raised floating-island map with height-varied terrain, visible layered cliffs and roots, curved inset roads, branching ground routes, an air lane, water edges, build-slot pedestals and a glowing Heartroot.
+- Procedural 1024px world PBR maps and 2048px hero gold/crystal maps, with albedo, normal, roughness, height/bump and emissive channels; foliage also has shader-driven wind motion.
+- Procedural 3D trees, ruins, lanterns, flowers, rocks, ferns, mushrooms, runestones, Guardian Ward structures, and enemy models.
+- Six data-defined Guardian Wards, eleven enemy families, three damage families, resistances, status effects, Tier I–III upgrades, Tier III A/B specializations, targeting modes and sell/refund.
+- Ground and flying lanes, branching route selection, high-ground and sacred-stone bonuses, enemy healing/shields/splitting/stealth, and chapter bosses with phase changes.
+- Root Snare, Sunburst and Veil Shift abilities, wave preview, early-call bonus, Essence rewards, wave interest, pause, 1×/2×/3× speed, auto-start, local saves, chapter stars, talent unlocks and a Field Codex.
+- Event-triggered editable chapter dialogue, two sample maps, WebAudio ambience/effects, haptic hooks, debug panel, and a PWA shell.
+- Ultra / High / Medium render-quality presets with automatic Ultra-to-High fallback if measured rendering stays below 30 FPS for five seconds.
 
-## Development
+## Architecture
 
-- Native HTML, CSS, JavaScript, and Canvas 2D.
-- No framework CDN, external font dependency, build step, or server runtime required.
-- GitHub Pages deployment through `.github/workflows/deploy.yml`.
+- `src/core/`: event bus, state machine, seeded randomness, fixed-step loop, behavior registry and object pooling.
+- `src/rendering/`: Three.js renderer, procedural PBR texture factory, diorama world builder, Ward and enemy model factories.
+- `src/systems/`: battle session, waves, status effects, abilities, progression, story and audio.
+- `src/content/`: content registry and map loader.
+- `src/ui/`: landscape HUD, map atlas, codex, settings, dialogue, talents and result screens.
+- `src/persistence/`: IndexedDB profile storage with localStorage fallback.
+- `content/`: JSON definitions for balance, quality, towers, enemies, projectiles, status effects, abilities, items, chapters, maps, waves and story dialogue.
 
-## Notes
+## Documents
 
-Fullscreen and orientation-lock behavior are controlled by the browser and operating system. On Android Chrome, the fullscreen request is made from the user's Start action. Installing the site to the home screen provides the most app-like launch experience. Offline caching takes effect after the first successful online visit.
+- [Architecture](ARCHITECTURE.md)
+- [Texture specification and research notes](TEXTURE_SPEC.md)
+- [How to add a Ward, enemy, map, ability or status](HOW_TO_ADD_CONTENT.md)
+
+## Development checks
+
+GitHub Actions validates every JS module, the service worker, all content JSON files, the web app manifest, relative module imports, and the game shell before deploying GitHub Pages.
+
+**Technical note:** the game is a growing foundation, not a final content-complete release. Future milestone work still includes richer custom hero art, more unit-specific animations, deeper behaviour plugins, additional cinematic story content, device-specific visual tuning and direct Android gameplay QA.

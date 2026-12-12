@@ -94,7 +94,7 @@ export class Renderer3D{
   const aspect=w/h;const halfH=Math.max(9.4,15.2/aspect);
   this.camera.left=-halfH*aspect;this.camera.right=halfH*aspect;this.camera.top=halfH;this.camera.bottom=-halfH;this.camera.updateProjectionMatrix();
   if(this.quality?.ssaoScale&&this.ssao.enabled)this.ssao.setSize(Math.max(1,Math.round(w*this.quality.ssaoScale)),Math.max(1,Math.round(h*this.quality.ssaoScale)));
-  this.sun.shadow.camera.updateProjectionMatrix();
+  this.sun.shadow.camera.updateProjectionMatrix();this.cameraController?.onViewportChanged();
  }
  updateDynamicResolution(frameMs){
   const p=this.performanceSettings;

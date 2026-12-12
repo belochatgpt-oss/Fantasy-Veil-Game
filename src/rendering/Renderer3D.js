@@ -127,7 +127,7 @@ export class Renderer3D{
   this.frames++;this.frameClock+=dt;
   if(this.frameClock>=1){this.fps=this.frames/this.frameClock;this.frames=0;this.frameClock=0}
   this.updateDynamicResolution(this.frameMs);
-  this.lastStats={calls:this.renderer.info.render.calls,triangles:this.renderer.info.render.triangles,geometries:this.renderer.info.memory.geometries,textures:this.renderer.info.memory.textures};
+  this.lastStats.calls=this.renderer.info.render.calls;this.lastStats.triangles=this.renderer.info.render.triangles;this.lastStats.geometries=this.renderer.info.memory.geometries;this.lastStats.textures=this.renderer.info.memory.textures;
   if(session)this.setGameStats(session);
   if(this.profileVisible&&time-this.lastProfileUpdate>250)this.updateProfiler();
   this.renderer.info.reset();

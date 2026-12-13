@@ -31,7 +31,7 @@ for(const filename of index.maps){
  }
 }
 const baker=await readFile('src/rendering/MapBaker.js','utf8');
-assert(baker.includes("const base=air?scale*.8:scale*3.55"),'Ground path must be materially wider than air lanes');
+assert(baker.includes("base=air?scale*.8:scale*3.55"),'Ground path must be materially wider than air lanes');
 assert(baker.includes("'#d9be86'")&&baker.includes("'#c9a66b'"),'Warm, readable path core colours must be present');
 assert(baker.includes('drawTree(ctx')&&baker.includes("'#a7d67b'"),'Layered canopy tree stamps must be present');
 assert(baker.includes('validateMapBake')&&baker.includes('getImageData'),'The path-pixel self-test must sample generated image pixels');

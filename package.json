@@ -1,13 +1,14 @@
 {
   "name": "fantasy-veil-game",
-  "version": "0.60.0",
+  "version": "0.70.0",
   "private": false,
   "type": "module",
-  "description": "Fantasy Veil — a mobile fantasy tower defense with 2.5D free and 2D fixed presentation modes.",
+  "description": "Fantasy Veil — dual-camera mobile fantasy tower defense with premium 2D and 2.5D presentation.",
   "scripts": {
     "check:js": "find src -type f -name '*.js' -print0 | xargs -0 -n1 node --check",
     "check:content": "node scripts/validate-content.mjs",
     "check:performance": "node scripts/check-performance.mjs",
-    "check:render-modes": "node scripts/check-render-modes.mjs"
+    "check:render-modes": "node scripts/check-render-modes.mjs",
+    "check:map-bake": "node scripts/check-map-bake.mjs"
   }
 }

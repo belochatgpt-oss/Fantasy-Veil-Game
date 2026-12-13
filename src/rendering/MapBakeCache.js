@@ -1,6 +1,6 @@
 const DB_NAME='fantasy-veil-map-bakes';
 const STORE='bakes';
-export const MAP_BAKE_VERSION=6;
+export const MAP_BAKE_VERSION=7;
 
 function hashText(value){
  let hash=2166136261;
@@ -10,8 +10,8 @@ function hashText(value){
 export class MapBakeCache{
  constructor(){this.dbPromise=null;this.pending=new Map();this.reads=0;this.writes=0;this.hits=0;this.misses=0}
  keyFor(map,margin=8,bakeVersion=MAP_BAKE_VERSION,resolution=4096,aspect=1.78,deviceTier='high'){
-  const stable={version:bakeVersion,id:map.id,chapter:map.chapter,size:map.size,paths:map.paths,slots:map.buildSlots,
-   decor:map.decor,terrain:map.terrain,lighting:map.lighting,spawn:map.spawn,exit:map.exit,margin,resolution,aspect:Number(aspect.toFixed(3)),deviceTier};
+  const stable={version:bakeVersion,mapVersion:map.version||1,seed:map.seed,id:map.id,chapter:map.chapter,size:map.size,paths:map.paths,junctions:map.junctions,river:map.river,slots:map.buildSlots,
+   decor:map.decor,terrain:map.terrain,lighting:map.lighting,spawn:map.spawn,spawnPortal:map.spawnPortal,exit:map.exit,margin,resolution,aspect:Number(aspect.toFixed(3)),deviceTier};
   return 'map-bake-v'+bakeVersion+'-'+map.id+'-'+hashText(JSON.stringify(stable));
  }
  open(){

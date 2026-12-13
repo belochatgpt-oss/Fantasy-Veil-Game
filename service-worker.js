@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fantasy-veil-v060-render-modes';
+const CACHE_NAME = 'fantasy-veil-v070-map-art-doctor';
 const THREE_CACHE = 'fantasy-veil-threejs-0180';
 
 const CORE_ASSETS = [
@@ -24,6 +24,8 @@ const OPTIONAL_ASSETS = [
   './src/rendering/RenderBackend.js',
   './src/rendering/Render25D.js',
   './src/rendering/Render2DFixed.js',
+  './src/rendering/MapBaker.js',
+  './src/rendering/RenderDoctor.js',
   './src/rendering/RenderModeManager.js',
   './src/rendering/MapBakeCache.js',
   './src/rendering/SpriteAtlas.js',

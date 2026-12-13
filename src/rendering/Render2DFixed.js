@@ -4,7 +4,7 @@ import {SpriteAtlas} from './SpriteAtlas.js';
 import {bakeMap,validateMapBake,getMapBakeFrame} from './MapBaker.js';
 import {RenderDoctor} from './RenderDoctor.js';
 
-const MAP_BAKE_VERSION=4;
+const MAP_BAKE_VERSION=5
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const COLORS={verdant:'#84ce91',sunwell:'#f2c86e',aether:'#b49bff',bramble:'#76b88a',emberbloom:'#f49a66',moonwell:'#a9b9f3',wisp:'#b8e8d1',swarmer:'#9acb9c',runner:'#d5a0d8',brute:'#8e819d',flyer:'#8bd8d6',healer:'#dce8b8',shielder:'#829fae',splitter:'#d58da9',veiled:'#8a73b9',boss:'#e6bd82',miniBoss:'#b18bbd'};
 
@@ -158,7 +158,7 @@ export class Render2DFixed extends RenderBackend{
     {resolution:this.maxDimension,aspect,deviceTier:deviceTier+'-'+this.qualityName});
    let regeneratedBake=false;
    if(generation!==this.initGeneration){result.image?.close?.();return false}
-   const metadata=result.metadata||{worldW:frame.worldW,worldD:frame.worldD,ppu:result.image.width/frame.worldW,aspect};
+   let metadata=result.metadata||{worldW:frame.worldW,worldD:frame.worldD,ppu:result.image.width/frame.worldW,aspect};
    // Validate real pixels from the baked image, including IndexedDB cache hits.
    const checkCanvas=document.createElement('canvas');checkCanvas.width=result.image.width;checkCanvas.height=result.image.height;
    const checkCtx=checkCanvas.getContext('2d',{willReadFrequently:true});checkCtx.drawImage(result.image,0,0);
@@ -168,11 +168,13 @@ export class Render2DFixed extends RenderBackend{
    let validation=validateMapBake(descriptor,map);this.pathTest=validation;
    if(!validation.ok){
     console.warn('[Fantasy Veil Map Bake] Path pixel self-test failed; regenerating once.',validation.failures);
-    const regenerated=bakeMap(map,{margin,aspect,maxDimension:this.maxDimension});
+    const regenerated=bakeMap(map,{margin,aspect,maxDimension:this.maxDimension,qualityScale});
     validation=validateMapBake(regenerated,map);this.pathTest=validation;
     if(!validation.ok)throw new Error('Map bake self-test failed: path pixels are missing along one or more route splines.');
     await this.cache.write(result.key,regenerated.canvas,bakeVersion,{worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect,frame:regenerated.frame,paths:regenerated.paths});
-    regeneratedBake=true;result.image?.close?.();result.image=await createImageBitmap(regenerated.canvas);result.metadata={worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect};
+    regeneratedBake=true;result.image?.close?.();result.image=await createImageBitmap(regenerated.canvas);
+    metadata={worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect,frame:regenerated.frame,paths:regenerated.paths};
+    result.metadata=metadata;
     this.mapBakeCount++;
    }
    if(generation!==this.initGeneration){result.image?.close?.();return false}
@@ -225,7 +227,10 @@ export class Render2DFixed extends RenderBackend{
   if(this.canvas.height!==pixelHeight)this.canvas.height=pixelHeight;
   this.canvas.style.width=w+'px';this.canvas.style.height=h+'px';this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
   if(this.image){
-   const scale=Math.min(w/this.image.width,h/this.image.height);
+   // Cover the complete gameplay viewport. The bake is already aspect-aware,
+   // but the game canvas can be shorter than the root after HUD/safe-area layout.
+   // Contain produced visible side bars; cover crops only decorative shell margins.
+   const scale=Math.max(w/this.image.width,h/this.image.height);
    this.mapRect.width=this.image.width*scale;this.mapRect.height=this.image.height*scale;
    this.mapRect.x=(w-this.mapRect.width)*.5;this.mapRect.y=(h-this.mapRect.height)*.5;
   }

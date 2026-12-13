@@ -44,7 +44,7 @@ export class Renderer3D{
   this.output=new OutputPass();this.composer.addPass(this.output);
 
   this.raycaster=new THREE.Raycaster();this.pointer=new THREE.Vector2();this.groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
-  this.basePixelRatio=1;this.pixelRatio=1;this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(root);
+  this.basePixelRatio=1;this.pixelRatio=1;this.flickerDetector=null;this.resizeSignature=null;this.resizeRequestCount=0;this.renderTargetResizeCount=0;this.resizeObserver=new ResizeObserver(entries=>{this.flickerDetector?.recordEvent('resize-observer',{width:this.root.clientWidth,height:this.root.clientHeight,entries:entries.length,mode:'2.5D'});this.resize()});this.resizeObserver.observe(root);
   this.onOrientationChange=()=>this.resize();window.addEventListener('orientationchange',this.onOrientationChange);
   this.cameraController=new CameraController(this,canvas);
   this.createProfiler();
@@ -89,6 +89,10 @@ export class Renderer3D{
  resize(){
   const w=Math.max(1,this.root.clientWidth),h=Math.max(1,this.root.clientHeight);
   this.pixelRatio=this.basePixelRatio*this.renderScale;
+  const signature=[w,h,this.pixelRatio].map(v=>Number(v).toFixed(3)).join('x');const changed=signature!==this.resizeSignature;this.resizeRequestCount++;
+  this.flickerDetector?.recordEvent('webgl-resize-request',{width:w,height:h,pixelRatio:this.pixelRatio,changed,request:this.resizeRequestCount});
+  if(changed&&this.resizeSignature!==null){this.renderTargetResizeCount++;this.flickerDetector?.recordEvent('render-target-resize-request',{width:w,height:h,pixelRatio:this.pixelRatio,count:this.renderTargetResizeCount})}
+  this.resizeSignature=signature;
   this.renderer.setPixelRatio(this.pixelRatio);this.composer.setPixelRatio(this.pixelRatio);
   this.renderer.setSize(w,h,false);this.composer.setSize(w,h);
   const aspect=w/h;const halfH=Math.max(9.4,15.2/aspect);
@@ -103,8 +107,8 @@ export class Renderer3D{
   else if(frameMs<(p.drsUpFrameMs??14)){this.fastFrames++;this.slowFrames=0}
   else{this.slowFrames=Math.max(0,this.slowFrames-1);this.fastFrames=Math.max(0,this.fastFrames-1)}
   const minimum=p.drsMinimumScale??.68,downSamples=p.drsDownFrames??75,upSamples=p.drsUpFrames??210;
-  if(this.slowFrames>=downSamples&&this.renderScale>minimum){this.renderScale=Math.max(minimum,this.renderScale-.05);this.slowFrames=0;this.resize();this.profilerNotice='DRS ↓ '+Math.round(this.renderScale*100)+'%';this.onPerformanceNotice?.(this.profilerNotice)}
-  else if(this.fastFrames>=upSamples&&this.renderScale<1){this.renderScale=Math.min(1,this.renderScale+.025);this.fastFrames=0;this.resize();this.profilerNotice='DRS ↑ '+Math.round(this.renderScale*100)+'%';this.onPerformanceNotice?.(this.profilerNotice)}
+  if(this.slowFrames>=downSamples&&this.renderScale>minimum){const previous=this.renderScale;this.renderScale=Math.max(minimum,this.renderScale-.05);this.flickerDetector?.recordEvent('dynamic-resolution-change',{direction:'down',from:previous,to:this.renderScale,frameMs,threshold:p.drsDownFrameMs??18.5,frames:downSamples});this.slowFrames=0;this.resize();this.profilerNotice='DRS ↓ '+Math.round(this.renderScale*100)+'%';this.onPerformanceNotice?.(this.profilerNotice)}
+  else if(this.fastFrames>=upSamples&&this.renderScale<1){const previous=this.renderScale;this.renderScale=Math.min(1,this.renderScale+.025);this.flickerDetector?.recordEvent('dynamic-resolution-change',{direction:'up',from:previous,to:this.renderScale,frameMs,threshold:p.drsUpFrameMs??14,frames:upSamples});this.fastFrames=0;this.resize();this.profilerNotice='DRS ↑ '+Math.round(this.renderScale*100)+'%';this.onPerformanceNotice?.(this.profilerNotice)}
  }
  pollGpuTimer(){
   const gl=this.renderer.getContext(),ext=this.gpuExtension,q=this.pendingGpuQuery;
@@ -161,8 +165,8 @@ export class Renderer3D{
  pointerNDC(event){const rect=this.canvas.getBoundingClientRect();this.pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);this.raycaster.setFromCamera(this.pointer,this.camera)}
  pick(event,objects){this.pointerNDC(event);return this.raycaster.intersectObjects(objects,true)}
  groundPoint(event){this.pointerNDC(event);const point=new THREE.Vector3();return this.raycaster.ray.intersectPlane(this.groundPlane,point)?point:null}
- handleContextLost(event){event.preventDefault();this.contextLost=true;this.profilerPanel.hidden=false;this.profilerPanel.textContent='FANTASY VEIL\nGRAPHICS CONTEXT LOST\nWaiting for the browser to restore WebGL…'}
- handleContextRestored(){this.contextLost=false;this.resize();this.setProfilerVisible(false)}
+ handleContextLost(event){event.preventDefault();this.flickerDetector?.recordEvent('webgl-context-lost',{});this.contextLost=true;this.profilerPanel.hidden=false;this.profilerPanel.textContent='FANTASY VEIL\nGRAPHICS CONTEXT LOST\nWaiting for the browser to restore WebGL…'}
+ handleContextRestored(){this.flickerDetector?.recordEvent('webgl-context-restored',{});this.contextLost=false;this.resize();this.setProfilerVisible(false)}
  dispose(){
   this.cameraController.dispose();this.resizeObserver?.disconnect();window.removeEventListener('orientationchange',this.onOrientationChange);
   this.canvas.removeEventListener('webglcontextlost',this.handleContextLost);this.canvas.removeEventListener('webglcontextrestored',this.handleContextRestored);

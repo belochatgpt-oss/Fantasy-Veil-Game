@@ -31,7 +31,7 @@ function worldFrame(map,margin,aspect){
  const marginX=Math.max(8,margin),marginZ=Math.max(2.8,margin*.35);
  const innerW=width+2*marginX,innerD=depth+2*marginZ;
  const worldW=Math.max(innerW,innerD*aspect),worldD=Math.max(innerD,innerW/aspect);
- return {worldW,worldD,playable:{minX:-width/2,maxX:width/2,minZ:-depth/2,maxZ:depth/2}};
+ return {worldW,worldD,marginX:Math.max(0,(worldW-width)*.5),marginZ:Math.max(0,(worldD-depth)*.5),playable:{minX:-width/2,maxX:width/2,minZ:-depth/2,maxZ:depth/2}};
 }
 function drawGrass(ctx,w,h,px,pz,frame,rng,scale){
  const palette=['#2f6b3a','#4f9a4b','#7dbb5b','#a9d46b'];
@@ -263,10 +263,10 @@ function drawDecor(ctx,map,frame,rng,px,pz,scale,paths){
   for(let i=0;i<count;i++){
    const t=(i+.5)/count;
    let x,z;
-   if(side===0){x=-zone.x*.5+(zone.x+frame.marginX)*t;z=-zone.z*.5-frame.marginZ*.62}
-   else if(side===1){x=zone.x*.5+frame.marginX*.55;z=-zone.z*.5+zone.z*t}
-   else if(side===2){x=zone.x*.5-(zone.x+frame.marginX)*t;z=zone.z*.5+frame.marginZ*.62}
-   else{x=-zone.x*.5-frame.marginX*.55;z=zone.z*.5-zone.z*t}
+   if(side===0){x=-zone.x-frame.marginX+(zone.x*2+frame.marginX*2)*t;z=-zone.z*.5-frame.marginZ*.62}
+   else if(side===1){x=zone.x*.5+frame.marginX*.55;z=-zone.z+zone.z*2*t}
+   else if(side===2){x=zone.x+frame.marginX-(zone.x*2+frame.marginX*2)*t;z=zone.z*.5+frame.marginZ*.62}
+   else{x=-zone.x*.5-frame.marginX*.55;z=zone.z-zone.z*2*t}
    drawTree(ctx,px(x),pz(z),scale*(1.0+rng()*.5),map.chapter*15000+side*1000+i,scale);
   }
  }

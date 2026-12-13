@@ -223,7 +223,9 @@ export class DioramaWorld{
    color.multiplyScalar(THREE.MathUtils.clamp(.94+height*.045+patch*.045,.78,1.12));
    colors[i*3]=color.r;colors[i*3+1]=color.g;colors[i*3+2]=color.b;
   }
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexN buildSlots(){
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+ }
+ buildSlots(){
   this.map.buildSlots.forEach((data,index)=>{
    const [x,,z]=data.position,h=this.heightAt(x,z),group=new THREE.Group();group.position.set(x,h+.08,z);this.groups.slots.add(group);
    const base=mesh(new THREE.CylinderGeometry(1.04,1.2,.28,12),this.materials.stone,group,[0,0,0]);base.castShadow=true;base.receiveShadow=true;

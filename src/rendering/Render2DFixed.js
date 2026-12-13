@@ -146,7 +146,7 @@ export class Render2DFixed extends RenderBackend{
   canvas.addEventListener('contextrestored',this.onContextRestored);
  }
  async init(map,world,session){
-  const generation=++this.initGeneration;
+  const generation=++this.initGeneration,wasReady=this.ready;
   const aspect=Math.max(.75,this.root.clientWidth/Math.max(1,this.root.clientHeight));
   const margin=this.margin,bakeVersion=this.config.cameraModes?.bakeVersion||MAP_BAKE_VERSION;
   const deviceTier=this.config.performance?.max2dDpr>=2.5?'ultra':this.config.performance?.max2dDpr>=1.75?'high':'balanced';
@@ -155,6 +155,7 @@ export class Render2DFixed extends RenderBackend{
   const task=(async()=>{
    const result=await this.cache.getOrCreate(map,margin,()=>bakeMap(map,{margin,aspect,maxDimension:this.maxDimension,qualityScale}),bakeVersion,
     {resolution:this.maxDimension,aspect,deviceTier:deviceTier+'-'+this.qualityName});
+   let regeneratedBake=false;
    if(generation!==this.initGeneration){result.image?.close?.();return false}
    const metadata=result.metadata||{worldW:frame.worldW,worldD:frame.worldD,ppu:result.image.width/frame.worldW,aspect};
    // Validate real pixels from the baked image, including IndexedDB cache hits.
@@ -170,7 +171,7 @@ export class Render2DFixed extends RenderBackend{
     validation=validateMapBake(regenerated,map);this.pathTest=validation;
     if(!validation.ok)throw new Error('Map bake self-test failed: path pixels are missing along one or more route splines.');
     await this.cache.write(result.key,regenerated.canvas,bakeVersion,{worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect,frame:regenerated.frame,paths:regenerated.paths});
-    result.image?.close?.();result.image=await createImageBitmap(regenerated.canvas);result.metadata={worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect};
+    regeneratedBake=true;result.image=await createImageBitmap(regenerated.canvas);result.metadata={worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect};
     this.mapBakeCount++;
    }
    if(generation!==this.initGeneration){result.image?.close?.();return false}
@@ -182,6 +183,8 @@ export class Render2DFixed extends RenderBackend{
    this.mapAspect=aspect;this.bakeKey=result.key;this.bakeCached=result.cached;
    if(!result.cached)this.mapBakeCount++;
    if(atlasChanged)this.atlasBakeCount++;
+   if(!result.cached&&!regeneratedBake)this.mapBakeCount++;
+   if(wasReady&&((!result.cached)||atlasChanged))this.bakeAfterReady++;
    this.ready=!!this.image&&this.spriteAtlas.ready;
    this.resize();previous?.close?.();
    this.doctor.record({mapBakes:this.mapBakeCount,atlasBakes:this.atlasBakeCount,bakeAfterReady:this.bakeAfterReady,
@@ -215,7 +218,9 @@ export class Render2DFixed extends RenderBackend{
  resize(){
   const w=Math.max(1,this.root.clientWidth),h=Math.max(1,this.root.clientHeight);this.viewWidth=w;this.viewHeight=h;
   this.dpr=Math.min(window.devicePixelRatio||1,this.config.performance?.max2dDpr||3);
-  this.canvas.width=Math.max(1,Math.round(w*this.dpr));this.canvas.height=Math.max(1,Math.round(h*this.dpr));
+  const pixelWidth=Math.max(1,Math.round(w*this.dpr)),pixelHeight=Math.max(1,Math.round(h*this.dpr));
+  if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth;
+  if(this.canvas.height!==pixelHeight)this.canvas.height=pixelHeight;
   this.canvas.style.width=w+'px';this.canvas.style.height=h+'px';this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
   if(this.image){
    const scale=Math.min(w/this.image.width,h/this.image.height);

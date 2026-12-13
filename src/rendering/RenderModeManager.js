@@ -8,7 +8,7 @@ export class RenderModeManager{
   this.renderer=renderer;this.root=root;this.canvas2d=canvas2d;this.config=config;
   this.free=new Render25D(renderer);this.fixed=new Render2DFixed(root,canvas2d,config);
   this.backends={free25d:this.free,fixed2d:this.fixed};this.mode='free25d';
-  this.map=null;this.world=null;this.session=null;this.profilerVisible=false;this.transitionToken=0;
+  this.map=null;this.world=null;this.session=null;this.profilerVisible=false;this.transitionToken=0;this.switchGeneration=0;
   this.free.canvas.style.transition='opacity 420ms ease';
   this.fixed.canvas.style.transition='opacity 420ms ease';
   this.free.canvas.style.opacity='1';this.fixed.canvas.style.opacity='0';
@@ -38,12 +38,27 @@ export class RenderModeManager{
  async switchTo(mode,animate=true){
   if(!MODES.includes(mode))throw new Error('Unknown camera mode: '+mode);
   if(mode===this.mode)return false;
-  if(mode==='fixed2d'&&!this.fixed.image){if(this.preparePromise)await this.preparePromise;if(!this.fixed.image){if(this.prepareError)throw this.prepareError;await this.fixed.init(this.map,this.world,this.session)}}
-  if(mode==='free25d')this.free.init(this.map,this.world,this.session);
+  const generation=++this.switchGeneration;
+  if(mode==='fixed2d'){
+   if(this.preparePromise)await this.preparePromise;
+   if(generation!==this.switchGeneration)return false;
+   if(this.fixed.readyPromise)await this.fixed.readyPromise;
+   if(generation!==this.switchGeneration)return false;
+   if(!this.fixed.ready)await this.fixed.init(this.map,this.world,this.session);
+   if(generation!==this.switchGeneration)return false;
+   if(!this.fixed.ready)throw new Error('The 2D battlefield did not finish preparing its map and sprite atlas.');
+  }else{
+   // The Three.js scene stays warm; only refresh its viewport and model transforms.
+   this.free.resize();
+  }
+  if(generation!==this.switchGeneration)return false;
   this.mode=mode;
   this.session?.setRenderMode(mode);
   this.setVisible(mode,animate);
-  if(this.profilerVisible){if(mode==='fixed2d'){this.renderer.setProfilerVisible(false);this.fixed.setProfilerVisible(true)}else{this.fixed.setProfilerVisible(false);this.renderer.setProfilerVisible(true)}}
+  if(this.profilerVisible){
+   if(mode==='fixed2d'){this.renderer.setProfilerVisible(false);this.fixed.setProfilerVisible(true)}
+   else{this.fixed.setProfilerVisible(false);this.renderer.setProfilerVisible(true)}
+  }
   return true;
  }
  setVisible(mode,animate=true){
@@ -56,6 +71,7 @@ export class RenderModeManager{
   requestAnimationFrame(()=>{if(token!==this.transitionToken)return;incoming.style.opacity='1';outgoing.style.opacity='0'});
   window.setTimeout(()=>{if(token!==this.transitionToken)return;outgoing.style.display='none'},460);
  }
+ setRenderDoctorVisible(value){return this.mode==='fixed2d'?this.fixed.setRenderDoctorVisible(value):this.fixed.setRenderDoctorVisible(value)}
  setProfilerVisible(value){
   this.profilerVisible=!!value;
   if(this.mode==='fixed2d'){this.renderer.setProfilerVisible(false);this.fixed.setProfilerVisible(value)}
@@ -70,5 +86,5 @@ export class RenderModeManager{
  screenToWorld(clientX,clientY){return this.active.screenToWorld(clientX,clientY)}
  worldToScreen(x,z,out){return this.active.worldToScreen(x,z,out)}
  recenter(){this.active.recenter()}
- dispose(){this.fixed.dispose();this.free.dispose();this.renderer.dispose()}
+ dispose(){this.switchGeneration++;this.fixed.dispose();this.free.dispose();this.renderer.dispose()}
 }

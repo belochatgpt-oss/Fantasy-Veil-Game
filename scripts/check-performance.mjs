@@ -54,7 +54,8 @@ assert(enemies.includes('group.userData.activeIndex,last=this.active.length-1'),
 
 const world = read('src/rendering/DioramaWorld.js');
 assert(world.includes('buildSurroundings()'), 'Finite surrounding environment is missing');
-assert(world.includes('new THREE.InstancedMesh(foamGeo'), 'Water foam must be batched');
+assert(world.includes('new THREE.TubeGeometry(foamCurve') && world.includes('const foamMat='), 'Water edges must use continuous foam ribbons');
+assert(world.includes('new THREE.InstancedMesh(padGeo,padMat,8)'), 'Water lily pads must be instanced');
 assert(world.includes('new THREE.InstancedMesh(geo,mat,count)'), 'Environment scatter must be instanced');
 assert(battle.includes('new THREE.InstancedMesh(this.projectileGeometry'), 'Projectiles must render through an instanced batch');
 assert(battle.includes('projectileBatch.count=projectileCount'), 'Projectile batch count must follow the active projectile pool');

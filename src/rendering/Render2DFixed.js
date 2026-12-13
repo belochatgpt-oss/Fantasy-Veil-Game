@@ -4,7 +4,7 @@ import {SpriteAtlas} from './SpriteAtlas.js';
 import {bakeMap,validateMapBake,getMapBakeFrame} from './MapBaker.js';
 import {RenderDoctor} from './RenderDoctor.js';
 
-const MAP_BAKE_VERSION=6
+const MAP_BAKE_VERSION=7
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const COLORS={verdant:'#84ce91',sunwell:'#f2c86e',aether:'#b49bff',bramble:'#76b88a',emberbloom:'#f49a66',moonwell:'#a9b9f3',wisp:'#b8e8d1',swarmer:'#9acb9c',runner:'#d5a0d8',brute:'#8e819d',flyer:'#8bd8d6',healer:'#dce8b8',shielder:'#829fae',splitter:'#d58da9',veiled:'#8a73b9',boss:'#e6bd82',miniBoss:'#b18bbd'};
 
@@ -154,7 +154,7 @@ export class Render2DFixed extends RenderBackend{
   const frame=getMapBakeFrame(map,margin,aspect);
   const qualityScale=this.qualityName==='Crisp'?1.15:this.qualityName==='Balanced'?.88:.68;
   const task=(async()=>{
-   const result=await this.cache.getOrCreate(map,margin,()=>bakeMap(map,{margin,aspect,maxDimension:this.maxDimension,qualityScale}),bakeVersion,
+   const result=await this.cache.getOrCreate(map,margin,()=>bakeMap(map,{margin,aspect,maxDimension:this.maxDimension,qualityScale,definition:world?.definition}),bakeVersion,
     {resolution:this.maxDimension,aspect,deviceTier:deviceTier+'-'+this.qualityName});
    let regeneratedBake=false;
    if(generation!==this.initGeneration){result.image?.close?.();return false}
@@ -168,7 +168,7 @@ export class Render2DFixed extends RenderBackend{
    let validation=validateMapBake(descriptor,map);this.pathTest=validation;
    if(!validation.ok){
     console.warn('[Fantasy Veil Map Bake] Path-neighbourhood self-test failed; regenerating once.',{failures:validation.failures,emptyRegions:validation.emptyRegions,searchRadiusPx:validation.searchRadiusPx});
-    const regenerated=bakeMap(map,{margin,aspect,maxDimension:this.maxDimension,qualityScale});
+    const regenerated=bakeMap(map,{margin,aspect,maxDimension:this.maxDimension,qualityScale,definition:world?.definition});
     validation=validateMapBake(regenerated,map);this.pathTest=validation;
     if(!validation.ok){const details=validation.failures.slice(0,3).map(f=>f.path+'#'+f.index+' rgb('+f.rgb.join(',')+')').join('; ');console.error('[Fantasy Veil Map Bake] Regenerated image still failed validation.',validation);throw new Error('Map bake validation failed after regeneration: '+validation.failures.length+' route samples; '+details);}
     await this.cache.write(result.key,regenerated.canvas,bakeVersion,{worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect,frame:regenerated.frame,paths:regenerated.paths});

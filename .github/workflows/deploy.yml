@@ -25,6 +25,8 @@ jobs:
           node-version: 22
       - name: Validate every JavaScript module
         run: npm run check:js
+      - name: Validate diagnostics are opt-in and Settings-controlled
+        run: npm run check:diagnostics
       - name: Validate service worker
         run: node --check service-worker.js
       - name: Validate performance architecture
@@ -33,8 +35,6 @@ jobs:
         run: npm run check:render-modes
       - name: Validate Phase 0 flicker audit and detector
         run: npm run check:phase0
-      - name: Validate diagnostics are opt-in and Settings-controlled
-        run: npm run check:diagnostics
       - name: Validate map bake aspect ratios and world data
         run: npm run check:map-bake
       - name: Validate all content JSON

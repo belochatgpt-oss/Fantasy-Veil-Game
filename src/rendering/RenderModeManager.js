@@ -81,7 +81,14 @@ export class RenderModeManager{
  syncEntities(session){this.session=session;this.active.syncEntities(session)}
  renderFrame(delta,time,session){
   if(session)this.session=session;
-  this.active.renderFrame(delta,time,this.session);
+  try{
+   this.active.renderFrame(delta,time,this.session);
+  }catch(error){
+   this.fixed.doctor.reportError(error,this.mode+'-render');
+   this.fixed.doctor.toggle(true);
+   if(this.mode==='fixed2d')this.fixed.renderErrorFrame(error);
+   else console.error('[Fantasy Veil] 2.5D frame failed; see Render Doctor.',error);
+  }
  }
  screenToWorld(clientX,clientY){return this.active.screenToWorld(clientX,clientY)}
  worldToScreen(x,z,out){return this.active.worldToScreen(x,z,out)}

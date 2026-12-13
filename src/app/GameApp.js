@@ -52,6 +52,10 @@ export class GameApp{
    if(new URLSearchParams(location.search).has('cameraBoundsTest')){const results=this.renderer.cameraController.runBoundsSanitySweep();console.table(results);console.info('Fantasy Veil camera bounds passed all corner sweeps.')}
    this.profile.settings.cameraMode=storedMode;
    this.ui=new UIController(this,this.registry,this.events);
+   // Diagnostic overlays are opt-in and restored only from explicit saved Settings.
+   this.renderModes.setFlickerDetectorVisible(this.profile.settings.flickerDetector===true);
+   this.renderModes.setRenderDoctorVisible(this.profile.settings.renderDoctor===true);
+   this.renderModes.setProfilerVisible(this.profile.settings.performanceMonitor===true);
    this.story=new StorySystem({chapters:{1:this.registry.data.chapter1,2:this.registry.data.chapter2},events:this.events,profile:this.profile,onDialogue:(line,meta)=>this.ui.showDialogue(line,meta)});
    this.installEvents();
    this.runSave=this.readRun();this.hasSave=!!this.runSave&&this.runSave.heart>0;$('continue-expedition').hidden=!this.hasSave;

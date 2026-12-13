@@ -62,6 +62,10 @@ assert(baker.includes('export function bakeMap') && baker.includes('export funct
 assert(baker.includes("'#d9be86'") && baker.includes("'#c9a66b'") && baker.includes("'#2f6b3a'"), 'The hand-painted path and grass palette must be present');
 assert(!baker.includes('width*worldD*.72/worldW') && !baker.includes('l+110,t+40'), 'Legacy distorted aspect and raw-pixel meadow curves must be removed');
 const doctor = read('src/rendering/RenderDoctor.js');
+assert(doctor.includes('presentation:'), 'Render Doctor must identify the active presentation mode');
+assert(doctor.includes('CANVAS OPS') && doctor.includes('DRAW CALLS') && doctor.includes('RENDER CPU'), 'Render Doctor must distinguish canvas work, WebGL draw calls and CPU time');
+const managerMode = read('src/rendering/RenderModeManager.js');
+assert(managerMode.includes('recordFreeModeDoctor') && managerMode.includes('textureUploads:null'), 'Render Doctor must update in free 2.5D mode and mark unsupported upload counts unavailable');
 for (const metric of ['visibleSprites','culledEntities','atlasPages','textureUploads','poolAcquires','poolReleases','duplicateIds','bakeAfterReady']) assert(doctor.includes(metric), 'Render Doctor metric missing: '+metric);
 const world = read('src/rendering/DioramaWorld.js');
 assert(world.includes('this.shellWidth=map.size.width+2*(this.worldMargin+this.terrainBuffer)'), 'World shell extents must derive from map dimensions and margin');

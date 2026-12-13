@@ -1,6 +1,6 @@
 const DB_NAME='fantasy-veil-map-bakes';
 const STORE='bakes';
-export const MAP_BAKE_VERSION=4;
+export const MAP_BAKE_VERSION=5;
 
 function hashText(value){
  let hash=2166136261;
@@ -35,7 +35,8 @@ export class MapBakeCache{
  }
  async write(key,canvas,bakeVersion=MAP_BAKE_VERSION,metadata=null){
   const db=await this.open();if(!db||!canvas.toBlob)return false;
-  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.94));
+  // Lossless PNG keeps the baked route colours stable for the pixel self-test.
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
   if(!blob)return false;
   const ok=await new Promise(resolve=>{
    const request=db.transaction(STORE,'readwrite').objectStore(STORE).put({blob,createdAt:Date.now(),version:bakeVersion,metadata},key);

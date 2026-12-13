@@ -10,6 +10,7 @@
     "check:performance": "node scripts/check-performance.mjs",
     "check:render-modes": "node scripts/check-render-modes.mjs",
     "check:map-bake": "node scripts/check-map-bake.mjs",
-    "check:phase0": "node scripts/check-phase0-audit.mjs"
+    "check:phase0": "node scripts/check-phase0-audit.mjs",
+    "check:diagnostics": "node scripts/check-diagnostics-settings.mjs"
   }
 }

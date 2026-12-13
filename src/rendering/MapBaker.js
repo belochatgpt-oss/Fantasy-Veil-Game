@@ -395,19 +395,37 @@ export function validateMapBake(bake,map){
  const image=ctx.getImageData(0,0,bake.canvas.width,bake.canvas.height),pixels=image.data;
  const failures=[],samples=[],emptyRegions=[];
  const width=bake.canvas.width,height=bake.canvas.height;
- // Sample each ground spline every fifth cached path point, including both ends.
- for(const route of bake.paths){
+ const ppu=bake.ppu||width/Math.max(1,bake.worldW||map.size.width);
+ // Bridges and deliberate route props can cover the exact spline centreline.
+ // Validate the road surface in a small neighbourhood instead of requiring
+ // the centre pixel itself to be sand-coloured.
+ const searchRadius=Math.max(6,Math.round(ppu*1.3));
+ const step=Math.max(2,Math.floor(ppu*.035));
+ const isRoad=(r,g,b)=>r>135&&r>g*1.015&&g>b*1.18;
+ for(const route of bake.paths||[]){
   if(route.lane!=='ground')continue;
-  const stride=5;
-  for(let index=0;index<route.samples.length;index+=stride){
+  for(let index=0;index<route.samples.length;index+=5){
    const point=route.samples[index],pixel=bake.worldToCanvas(point[0],point[1]);
    const x=clamp(Math.round(pixel.x),0,width-1),y=clamp(Math.round(pixel.y),0,height-1),offset=(y*width+x)*4;
-   const rgb=[pixels[offset],pixels[offset+1],pixels[offset+2]];
-   // Allow minor filtering/compression/antialias variation, while still
-   // requiring the sample to be recognisably warm sand rather than grass.
-   const isRoad=rgb[0]>135&&rgb[0]>rgb[1]*1.015&&rgb[1]>rgb[2]*1.18;
-   samples.push({path:route.id,index,x,y,rgb,isRoad});
-   if(!isRoad)failures.push({path:route.id,index,x,y,rgb});
+   const centerRgb=[pixels[offset],pixels[offset+1],pixels[offset+2]];
+   let nearest=null,nearestDistance=Infinity;
+   // First inspect the exact centre, then scan outward only when a bridge,
+   // buildable prop or antialiased edge legitimately obscures it.
+   if(isRoad(...centerRgb))nearestDistance=0;
+   else{
+    for(let dy=-searchRadius;dy<=searchRadius;dy+=step){
+     const yy=y+dy;if(yy<0||yy>=height)continue;
+     for(let dx=-searchRadius;dx<=searchRadius;dx+=step){
+      const distance=Math.hypot(dx,dy);if(distance>searchRadius||distance>=nearestDistance)continue;
+      const xx=x+dx;if(xx<0||xx>=width)continue;
+      const o=(yy*width+xx)*4;
+      if(isRoad(pixels[o],pixels[o+1],pixels[o+2])){nearestDistance=distance;nearest=[pixels[o],pixels[o+1],pixels[o+2]]}
+     }
+    }
+   }
+   const ok=nearestDistance<=searchRadius;
+   const sample={path:route.id,index,x,y,rgb:centerRgb,nearestRoadRgb:nearest,distancePx:Number.isFinite(nearestDistance)?Number(nearestDistance.toFixed(1)):null,isRoad:ok};
+   samples.push(sample);if(!ok)failures.push(sample);
   }
  }
  // The background shell must contain painted, opaque ground at every coarse grid cell.
@@ -418,5 +436,5 @@ export function validateMapBake(bake,map){
   if(alpha<245||brightness<18)emptyRegions.push({x,y,alpha,brightness});
  }
  return {ok:failures.length===0&&emptyRegions.length===0,failures,samples,emptyRegions,
-  dimensions:[width,height],pathSamples:samples.length,gridSamples:columns*rows};
+  dimensions:[width,height],pathSamples:samples.length,gridSamples:columns*rows,searchRadiusPx:searchRadius};
 }

@@ -251,24 +251,24 @@ export class Render2DFixed extends RenderBackend{
  }
  drawBackground(time){
   const ctx=this.ctx,w=this.viewWidth,h=this.viewHeight;
-  const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#345e3d');bg.addColorStop(.5,'#173d2c');bg.addColorStop(1,'#09251b');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
-  // When aspect changes after load, extend the forest artwork behind the fitted map image.
+  ctx.fillStyle='#123b28';ctx.fillRect(0,0,w,h);
+  // The static map bake owns lighting and vignette; only light forest silhouettes
+  // are drawn here to fill any extra aspect-ratio margin without per-frame gradients.
   for(let i=0;i<22;i++){
    const x=(i*.137*w+Math.sin(time*.00013+i)*10)%w,y=(i*.277*h+Math.cos(time*.00011+i)*9)%h,r=Math.max(8,Math.min(w,h)*(.025+(i%4)*.008));
-   ctx.fillStyle=i%3?'#0e3022':'#527b4a';ctx.globalAlpha=.48;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle=i%3?'#0e3022':'#527b4a';ctx.globalAlpha=.44;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
    ctx.fillStyle='#9cbd71';ctx.globalAlpha=.16;ctx.beginPath();ctx.arc(x-r*.22,y-r*.3,r*.55,0,Math.PI*2);ctx.fill();
   }
   ctx.globalAlpha=1;
-  const v=ctx.createRadialGradient(w*.5,h*.5,Math.min(w,h)*.16,w*.5,h*.5,Math.max(w,h)*.82);v.addColorStop(0,'#0c2a1c00');v.addColorStop(1,'#071b13aa');ctx.fillStyle=v;ctx.fillRect(0,0,w,h);
  }
  drawWard(tower){
   const p=this.mapToScreen(tower.position.x,tower.position.z),unit=this.mapRect.width/this.worldW;
   const width=unit*(tower.def.id==='aether'?4.8:4.55)*(tower.level===3?1.12:tower.level===2?1.06:1);
   const height=width*1.17,ctx=this.ctx;
   ctx.save();
-  const shadow=ctx.createRadialGradient(p.x+width*.1,p.y+height*.26,1,p.x+width*.08,p.y+height*.26,width*.68);
-  shadow.addColorStop(0,'#102117aa');shadow.addColorStop(1,'#10211700');ctx.fillStyle=shadow;
-  ctx.beginPath();ctx.ellipse(p.x+width*.1,p.y+height*.28,width*.65,width*.22,-.12,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#10211766';
+  ctx.beginPath();ctx.ellipse(p.x+width*.1,p.y+height*.28,width*.67,width*.23,-.12,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#d4e0a018';ctx.beginPath();ctx.ellipse(p.x-width*.08,p.y+height*.21,width*.36,width*.09,-.12,0,Math.PI*2);ctx.fill();
   if(tower===this.session.selectedTower){
    const rangeRadius=tower.range*unit;
    ctx.fillStyle='#edce8b10';ctx.beginPath();ctx.arc(p.x,p.y,rangeRadius,0,Math.PI*2);ctx.fill();

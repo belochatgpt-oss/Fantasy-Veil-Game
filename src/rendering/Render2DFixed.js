@@ -1,112 +1,13 @@
 import {RenderBackend} from './RenderBackend.js';
 import {MapBakeCache} from './MapBakeCache.js';
 import {SpriteAtlas} from './SpriteAtlas.js';
+import {bakeMap,validateMapBake,getMapBakeFrame} from './MapBaker.js';
+import {RenderDoctor} from './RenderDoctor.js';
 
-const MAP_BAKE_VERSION=3;
+const MAP_BAKE_VERSION=4;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const COLORS={verdant:'#84ce91',sunwell:'#f2c86e',aether:'#b49bff',bramble:'#76b88a',emberbloom:'#f49a66',moonwell:'#a9b9f3',wisp:'#b8e8d1',swarmer:'#9acb9c',runner:'#d5a0d8',brute:'#8e819d',flyer:'#8bd8d6',healer:'#dce8b8',shielder:'#829fae',splitter:'#d58da9',veiled:'#8a73b9',boss:'#e6bd82',miniBoss:'#b18bbd'};
-function random(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
-function pathDistance(x,z,paths){
- let best=Infinity;
- for(let p=0;p<paths.length;p++)for(let i=0;i<paths[p].points.length-1;i++){
-  const a=paths[p].points[i],b=paths[p].points[i+1],dx=b[0]-a[0],dz=b[1]-a[1],den=dx*dx+dz*dz;
-  const t=den?clamp(((x-a[0])*dx+(z-a[1])*dz)/den,0,1):0;
-  best=Math.min(best,Math.hypot(x-(a[0]+dx*t),z-(a[1]+dz*t)));
- }
- return best;
-}
-function drawTree(ctx,x,y,r,seed){
- const rnd=random(seed),shadow=ctx.createRadialGradient(x,y+r*.45,1,x,y+r*.45,r*1.2);
- shadow.addColorStop(0,'#07170e88');shadow.addColorStop(1,'#07170e00');ctx.fillStyle=shadow;ctx.beginPath();ctx.ellipse(x,y+r*.45,r*1.2,r*.55,0,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#5d4935';ctx.fillRect(x-r*.11,y-r*.15,r*.22,r*.72);
- for(let i=0;i<5;i++){
-  const a=i*1.256+ rnd()*.25,rr=r*(.12+rnd()*.42),size=r*(.35+rnd()*.2);
-  const g=ctx.createRadialGradient(x+Math.cos(a)*rr-size*.25,y+Math.sin(a)*rr-size*.28,1,x+Math.cos(a)*rr,y+Math.sin(a)*rr,size);
-  g.addColorStop(0,'#b4d895');g.addColorStop(.48,'#5c9a61');g.addColorStop(1,'#1c4a30');
-  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x+Math.cos(a)*rr,y+Math.sin(a)*rr,size,0,Math.PI*2);ctx.fill();
- }
-}
-function makeMapBake(map,margin){
- const worldW=map.size.width+margin*2,worldD=map.size.depth+margin*2;
- const width=3072,height=Math.round(width*worldD*.72/worldW),canvas=document.createElement('canvas');
- canvas.width=width;canvas.height=height;const ctx=canvas.getContext('2d',{alpha:false});
- const sx=width/worldW,sz=height/worldD,px=x=>(x+worldW*.5)*sx,pz=z=>(z+worldD*.5)*sz,rnd=random(map.chapter*3419+map.id.length*811+MAP_BAKE_VERSION);
- let g=ctx.createLinearGradient(0,0,width,height);g.addColorStop(0,'#294e37');g.addColorStop(.5,'#163a2a');g.addColorStop(1,'#0a251d');
- ctx.fillStyle=g;ctx.fillRect(0,0,width,height);
- for(let i=0;i<620;i++){
-  const x=rnd()*width,y=rnd()*height,r=18+rnd()*64;
-  const rg=ctx.createRadialGradient(x-r*.2,y-r*.25,1,x,y,r);rg.addColorStop(0,'#658e5a66');rg.addColorStop(1,'#0b291c00');
-  ctx.fillStyle=rg;ctx.fillRect(x-r,y-r,r*2,r*2);
- }
- // The 2D world uses a painted meadow inside an enveloping forest, not a slab.
- const l=px(-map.size.width*.5),r=px(map.size.width*.5),t=pz(-map.size.depth*.5),b=pz(map.size.depth*.5);
- ctx.save();ctx.shadowColor='#03140d99';ctx.shadowBlur=70;ctx.shadowOffsetY=18;
- ctx.beginPath();ctx.moveTo(l+110,t+40);ctx.bezierCurveTo(l-25,t+220,l+10,b-95,l+145,b-18);
- ctx.bezierCurveTo(l+390,b+80,r-280,b+65,r-105,b-35);ctx.bezierCurveTo(r+30,b-210,r-10,t+155,r-135,t+45);
- ctx.bezierCurveTo(r-420,t-75,l+420,t-55,l+110,t+40);
- g=ctx.createLinearGradient(l,t,r,b);g.addColorStop(0,'#a4c77f');g.addColorStop(.5,'#81a969');g.addColorStop(1,'#4e774e');
- ctx.fillStyle=g;ctx.fill();ctx.restore();
- for(let i=0;i<1200;i++){
-  const x=l+rnd()*(r-l),y=t+rnd()*(b-t),rad=2+rnd()*12;
-  ctx.fillStyle=rnd()>.5?'#e2e0a21a':'#21452a20';ctx.beginPath();ctx.ellipse(x,y,rad*1.7,rad,.25,0,Math.PI*2);ctx.fill();
- }
- // Gentle streams through the distant shell.
- ctx.save();ctx.lineCap='round';
- for(let side of [-1,1]){
-  ctx.beginPath();ctx.moveTo(px(side*(map.size.width*.5+margin*.35)),pz(-map.size.depth*.46));
-  ctx.bezierCurveTo(px(side*(map.size.width*.5+margin*.3)),pz(-map.size.depth*.1),px(side*(map.size.width*.5+margin*.48)),pz(map.size.depth*.12),px(side*(map.size.width*.5+margin*.25)),pz(map.size.depth*.46));
-  ctx.strokeStyle='#214e5566';ctx.lineWidth=31*sx;ctx.stroke();ctx.strokeStyle='#9bcac266';ctx.lineWidth=13*sx;ctx.stroke();
- }
- ctx.restore();
- // Packed paths, raised banks and airy Veil lanes.
- for(const route of map.paths){
-  const pts=route.points;ctx.beginPath();ctx.moveTo(px(pts[0][0]),pz(pts[0][1]));
-  for(let i=1;i<pts.length-1;i++){const mx=(pts[i][0]+pts[i+1][0])*.5,mz=(pts[i][1]+pts[i+1][1])*.5;ctx.quadraticCurveTo(px(pts[i][0]),pz(pts[i][1]),px(mx),pz(mz))}
-  ctx.lineTo(px(pts.at(-1)[0]),pz(pts.at(-1)[1]));ctx.lineCap='round';ctx.lineJoin='round';
-  if(route.lane==='air'){ctx.strokeStyle='#b4a4ff55';ctx.lineWidth=10*sx;ctx.stroke();ctx.setLineDash([18*sx,12*sx]);ctx.strokeStyle='#ddd2ffcc';ctx.lineWidth=2.5*sx;ctx.stroke();ctx.setLineDash([])}
-  else{ctx.strokeStyle='#493e2c99';ctx.lineWidth=2.12*sx;ctx.stroke();ctx.strokeStyle='#927a53';ctx.lineWidth=1.75*sx;ctx.stroke();ctx.strokeStyle='#d5c397';ctx.lineWidth=1.4*sx;ctx.stroke()}
- }
- // Forest canopy clusters and small ground props.
- const trees=Math.max(36,Math.floor((map.decor?.trees||50)*1.1));
- for(let i=0;i<trees;i++){
-  const x=(rnd()-.5)*map.size.width*.92,z=(rnd()-.5)*map.size.depth*.92;
-  if(pathDistance(x,z,map.paths)<2.1)continue;
-  drawTree(ctx,px(x),pz(z),(.95+rnd()*.8)*sx*2.5,map.chapter*1000+i);
- }
- for(let i=0;i<(map.decor?.rocks||85);i++){
-  const x=(rnd()-.5)*map.size.width*.94,z=(rnd()-.5)*map.size.depth*.94;if(pathDistance(x,z,map.paths)<1.3)continue;
-  const rr=(.12+rnd()*.2)*sx;ctx.fillStyle='#34493c';ctx.beginPath();ctx.ellipse(px(x),pz(z),rr*1.5,rr,.3,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#a2b18a88';ctx.beginPath();ctx.ellipse(px(x)-rr*.25,pz(z)-rr*.2,rr*.5,rr*.3,0,0,Math.PI*2);ctx.fill();
- }
- for(let i=0;i<(map.decor?.flowers||150);i++){
-  const x=(rnd()-.5)*map.size.width*.95,z=(rnd()-.5)*map.size.depth*.95;if(pathDistance(x,z,map.paths)<1.1)continue;
-  ctx.fillStyle=['#e5d197','#d9b4df','#f0ab9a','#c4dfb2'][Math.floor(rnd()*4)];
-  ctx.beginPath();ctx.arc(px(x),pz(z),Math.max(1,1.5*sx),0,Math.PI*2);ctx.fill();
- }
- for(let i=0;i<(map.decor?.ruins||7);i++){
-  const x=px((rnd()-.5)*map.size.width*.8),y=pz((rnd()-.5)*map.size.depth*.8);
-  ctx.fillStyle='#637461';ctx.fillRect(x-9*sx,y-23*sx,18*sx,26*sx);ctx.fillStyle='#c9b98b';ctx.fillRect(x-14*sx,y-27*sx,28*sx,5*sx);
-  ctx.fillStyle='#ddcd88';ctx.fillRect(x-1.5*sx,y-18*sx,3*sx,10*sx);
- }
- for(let i=0;i<(map.decor?.lanterns||8);i++){
-  const x=px((rnd()-.5)*map.size.width*.9),y=pz((rnd()-.5)*map.size.depth*.9);
-  const glow=ctx.createRadialGradient(x,y,0,x,y,22*sx);glow.addColorStop(0,'#ffe6a899');glow.addColorStop(1,'#ffe6a800');
-  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,22*sx,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffe3a1';ctx.beginPath();ctx.arc(x,y,3*sx,0,Math.PI*2);ctx.fill();
- }
- // Build slots and the Heartroot are part of the baked ground.
- for(const slot of map.buildSlots){
-  const x=px(slot.position[0]),y=pz(slot.position[2]),rr=16*sx;
-  ctx.fillStyle='#14291f';ctx.beginPath();ctx.ellipse(x,y+3*sx,rr*1.5,rr,0,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#71836a';ctx.beginPath();ctx.ellipse(x,y,rr*1.3,rr*.85,0,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle=slot.bonus==='sacred-stone'?'#edd18b':'#9dd7a7';ctx.lineWidth=3*sx;ctx.beginPath();ctx.arc(x,y,rr,0,Math.PI*2);ctx.stroke();
- }
- const hx=px(map.exit.position[0]),hy=pz(map.exit.position[2]||0),halo=ctx.createRadialGradient(hx,hy,1,hx,hy,48*sx);
- halo.addColorStop(0,'#d3f5ccee');halo.addColorStop(1,'#a0e4a000');ctx.fillStyle=halo;ctx.beginPath();ctx.arc(hx,hy,48*sx,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#3b8050';ctx.beginPath();ctx.arc(hx,hy,16*sx,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#f2d99a';ctx.lineWidth=3*sx;ctx.beginPath();ctx.arc(hx,hy,22*sx,0,Math.PI*2);ctx.stroke();
- const vig=ctx.createRadialGradient(width*.5,height*.5,height*.12,width*.5,height*.5,width*.72);vig.addColorStop(.5,'#04150e00');vig.addColorStop(1,'#03130eaa');ctx.fillStyle=vig;ctx.fillRect(0,0,width,height);
- ctx.strokeStyle='#ddc88777';ctx.lineWidth=4*sx;ctx.strokeRect(12*sx,12*sz,width-24*sx,height-24*sz);
- return {canvas,worldW,worldD,width,height};
-}
+
 function makeEnemySprite(type){
  const c=document.createElement('canvas');c.width=256;c.height=288;const x=c.getContext('2d');
  const color=COLORS[type]||'#a28bc2',dark='#172a20',light='#f5edcf';
@@ -206,17 +107,24 @@ function makeWardSprite(type,tier=1){
 /** Static map baked once; active combat remains in the shared BattleSession. */
 export class Render2DFixed extends RenderBackend{
  constructor(root,canvas,config={}){
-  super('fixed2d',canvas);this.root=root;this.config=config;this.cache=new MapBakeCache();
+  super('fixed2d',canvas);
+  this.root=root;this.config=config;this.cache=new MapBakeCache();
   this.ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});
   if(!this.ctx)throw new Error('Canvas 2D rendering is unavailable on this device.');
-  this.image=null;this.initGeneration=0;this.mapRect={x:0,y:0,width:1,height:1};this.viewWidth=1;this.viewHeight=1;this.dpr=1;
-  this.worldW=1;this.worldD=1;this.pointerStates=new Map();this.gestureSuppressed=false;this.frameMs=16.67;this.fps=60;this.frames=0;this.frameClock=0;this.lastTime=0;
-  this.spriteCount=0;this.canvasOps=0;this.drawList=[];this.drawList.sort(this.sortEntities);
-  this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});this.profilerVisible=false;
-  this.margin=this.config.cameraModes?.twoDFrameMargin??8;this.point={x:0,y:0};
-  this.profiler=document.createElement('div');this.profiler.hidden=true;
-  this.profiler.style.cssText='position:fixed;z-index:145;left:10px;top:10px;padding:9px 12px;border:1px solid #d7bd7b99;border-radius:6px;background:#06180ff0;color:#efe3c5;font:700 10px/1.55 ui-monospace,monospace;white-space:pre;pointer-events:none';
-  root.appendChild(this.profiler);
+  this.image=null;this.map=null;this.world=null;this.session=null;this.ready=false;this.readyPromise=Promise.resolve(false);
+  this.initGeneration=0;this.mapRect={x:0,y:0,width:1,height:1};this.viewWidth=1;this.viewHeight=1;this.dpr=1;this.worldW=1;this.worldD=1;this.ppu=1;
+  this.pointerStates=new Map();this.gestureSuppressed=false;
+  this.frameMs=16.67;this.fps=60;this.frames=0;this.frameClock=0;this.lastTime=0;
+  this.spriteCount=0;this.visibleEntityCount=0;this.culledEntityCount=0;this.rendererEntityCount=0;this.duplicateIdCount=0;this.canvasOps=0;
+  this.mapBakeCount=0;this.atlasBakeCount=0;this.bakeAfterReady=0;this.renderedFrames=0;this.textureUploadsThisFrame=0;
+  this.drawList=[];this.drawList.sort(this.sortEntities);this.seenEntityIds=new Set();this.renderedEntityIds=new Set();
+  this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});this.spriteAtlasKey='';this.missingFrames=new Set();
+  this.profilerVisible=false;this.profiler=document.createElement('div');this.profiler.hidden=true;
+  this.profiler.style.cssText='position:fixed;z-index:145;left:10px;top:10px;padding:9px 12px;border:1px solid #d7bd7b99;border-radius:6px;background:#06180ff2;color:#efe3c5;font:700 10px/1.55 ui-monospace,monospace;white-space:pre;pointer-events:none;box-shadow:0 8px 25px #0008';
+  root.appendChild(this.profiler);this.doctor=new RenderDoctor(root);
+  this.margin=this.config.cameraModes?.twoDFrameMargin??8;
+  this.maxDimension=Math.min(4096,this.config.cameraModes?.bakeMaxDimension||4096);
+  this.point={x:0,y:0};this.pngExportCount=0;this.ambientTime=0;
   this.onPointerDown=event=>{
    if(this.pointerStates.size>0)this.gestureSuppressed=true;
    this.pointerStates.set(event.pointerId,{x:event.clientX,y:event.clientY,startX:event.clientX,startY:event.clientY});
@@ -232,17 +140,75 @@ export class Render2DFixed extends RenderBackend{
   canvas.addEventListener('pointerup',this.onPointerUp,true);
   canvas.addEventListener('pointercancel',this.onPointerUp,true);
   this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(root);this.resize();
+  this.onContextLost=event=>{event.preventDefault();this.doctor.reportError(new Error('2D canvas context lost'),'context');};
+  this.onContextRestored=()=>{this.resize();this.doctor.warn('context-restored','2D canvas context restored; retained map and atlas are reused')};
+  canvas.addEventListener('contextlost',this.onContextLost);
+  canvas.addEventListener('contextrestored',this.onContextRestored);
  }
  async init(map,world,session){
   const generation=++this.initGeneration;
-  this.map=map;this.world=world;this.session=session;this.worldW=map.size.width+this.margin*2;this.worldD=map.size.depth+this.margin*2;
-  const bakeVersion=this.config.cameraModes?.bakeVersion||MAP_BAKE_VERSION;
-  const bake=await this.cache.getOrCreate(map,this.margin,async()=>makeMapBake(map,this.margin).canvas,bakeVersion);
-  if(generation!==this.initGeneration){bake.image?.close?.();return}
-  this.image=bake.image;this.bakeKey=bake.key;this.bakeCached=bake.cached;
-  await this.buildSpriteAtlas(session,generation);
-  if(generation!==this.initGeneration)return;
-  this.resize();
+  const aspect=Math.max(.75,this.root.clientWidth/Math.max(1,this.root.clientHeight));
+  const margin=this.margin,bakeVersion=this.config.cameraModes?.bakeVersion||MAP_BAKE_VERSION;
+  const deviceTier=this.config.performance?.max2dDpr>=2.5?'ultra':this.config.performance?.max2dDpr>=1.75?'high':'balanced';
+  const frame=getMapBakeFrame(map,margin,aspect);
+  const task=(async()=>{
+   const result=await this.cache.getOrCreate(map,margin,()=>bakeMap(map,{margin,aspect,maxDimension:this.maxDimension}),bakeVersion,
+    {resolution:this.maxDimension,aspect,deviceTier});
+   if(generation!==this.initGeneration){result.image?.close?.();return false}
+   const metadata=result.metadata||{worldW:frame.worldW,worldD:frame.worldD,ppu:result.image.width/frame.worldW,aspect};
+   // Validate real pixels from the baked image, including IndexedDB cache hits.
+   const checkCanvas=document.createElement('canvas');checkCanvas.width=result.image.width;checkCanvas.height=result.image.height;
+   const checkCtx=checkCanvas.getContext('2d',{willReadFrequently:true});checkCtx.drawImage(result.image,0,0);
+   const ppu=metadata.ppu||checkCanvas.width/metadata.worldW;
+   const descriptor={canvas:checkCanvas,worldW:metadata.worldW,worldD:metadata.worldD,paths:metadata.paths||[],
+    worldToCanvas:(x,z)=>({x:(x+metadata.worldW*.5)*ppu,y:(z+metadata.worldD*.5)*ppu})};
+   let validation=validateMapBake(descriptor,map);
+   if(!validation.ok){
+    console.warn('[Fantasy Veil Map Bake] Path pixel self-test failed; regenerating once.',validation.failures);
+    const regenerated=bakeMap(map,{margin,aspect,maxDimension:this.maxDimension});
+    validation=validateMapBake(regenerated,map);
+    if(!validation.ok)throw new Error('Map bake self-test failed: path pixels are missing along one or more route splines.');
+    await this.cache.write(result.key,regenerated.canvas,bakeVersion,{worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect,frame:regenerated.frame,paths:regenerated.paths});
+    result.image?.close?.();result.image=await createImageBitmap(regenerated.canvas);result.metadata={worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect};
+    this.mapBakeCount++;
+   }
+   if(generation!==this.initGeneration){result.image?.close?.();return false}
+   const atlasChanged=await this.ensureSpriteAtlas(session,generation);
+   if(generation!==this.initGeneration){result.image?.close?.();return false}
+   const previous=this.image;
+   this.map=map;this.world=world;this.session=session;this.image=result.image;
+   this.worldW=metadata.worldW;this.worldD=metadata.worldD;this.ppu=ppu;
+   this.mapAspect=aspect;this.bakeKey=result.key;this.bakeCached=result.cached;
+   if(!result.cached)this.mapBakeCount++;
+   if(atlasChanged)this.atlasBakeCount++;
+   this.ready=!!this.image&&this.spriteAtlas.ready;
+   this.resize();previous?.close?.();
+   this.doctor.record({mapBakes:this.mapBakeCount,atlasBakes:this.atlasBakeCount,bakeAfterReady:this.bakeAfterReady,
+    atlasPages:this.spriteAtlas.pageCount,atlasFrames:this.spriteAtlas.frames.size,textureUploads:0,simulatedEntities:0,rendererEntities:0,
+    visibleSprites:0,culledEntities:0,poolAcquires:0,poolReleases:0,duplicateIds:0});
+   return this.ready;
+  })();
+  this.readyPromise=task;
+  return await task;
+ }
+ async ensureSpriteAtlas(session,generation=this.initGeneration){
+  const enemies=session?.registry?.data?.enemies||{},towers=session?.registry?.data?.towers||{};
+  const enemyIds=Object.keys(enemies).sort(),towerIds=Object.keys(towers).sort();
+  const spriteVersion=this.config.cameraModes?.spriteBakeVersion||2;
+  const key='sprite-atlas-v'+spriteVersion+'|'+enemyIds.join(',')+'|'+towerIds.join(',');
+  if(this.spriteAtlas.ready&&this.spriteAtlasKey===key)return false;
+  // Build into a separate atlas. The active atlas remains drawable until the replacement is complete.
+  const next=new SpriteAtlas({width:2048,height:2048,padding:5});
+  await next.buildCached(key,()=>{
+   const entries=[];
+   for(const id of enemyIds)entries.push({key:'enemy:'+id,image:makeEnemySprite(id)});
+   for(const id of towerIds)for(let tier=1;tier<=3;tier++)entries.push({key:'ward:'+id+':'+tier,image:makeWardSprite(id,tier)});
+   return entries;
+  });
+  if(generation!==this.initGeneration){next.dispose();return false}
+  const previous=this.spriteAtlas;
+  this.spriteAtlas=next;this.spriteAtlasKey=key;previous?.dispose();
+  return !next.cached;
  }
  syncEntities(session){this.session=session}
  resize(){
@@ -250,9 +216,11 @@ export class Render2DFixed extends RenderBackend{
   this.dpr=Math.min(window.devicePixelRatio||1,this.config.performance?.max2dDpr||3);
   this.canvas.width=Math.max(1,Math.round(w*this.dpr));this.canvas.height=Math.max(1,Math.round(h*this.dpr));
   this.canvas.style.width=w+'px';this.canvas.style.height=h+'px';this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
-  if(this.image){const padX=w*.035,padY=h*.035,scale=Math.min((w-padX*2)/this.image.width,(h-padY*2)/this.image.height);
+  if(this.image){
+   const scale=Math.min(w/this.image.width,h/this.image.height);
    this.mapRect.width=this.image.width*scale;this.mapRect.height=this.image.height*scale;
-   this.mapRect.x=(w-this.mapRect.width)*.5;this.mapRect.y=(h-this.mapRect.height)*.5}
+   this.mapRect.x=(w-this.mapRect.width)*.5;this.mapRect.y=(h-this.mapRect.height)*.5;
+  }
  }
  mapToScreen(x,z,out=this.point){
   out.x=this.mapRect.x+(x/this.worldW+.5)*this.mapRect.width;
@@ -267,109 +235,161 @@ export class Render2DFixed extends RenderBackend{
  }
  worldToScreen(x,z,out={x:0,y:0}){return this.mapToScreen(x,z,out)}
  sortEntities(a,b){return a._fvSortY-b._fvSortY}
- async buildSpriteAtlas(session,generation=this.initGeneration){
-  this.spriteAtlas.dispose();const atlas=new SpriteAtlas({width:2048,height:2048,padding:5});this.spriteAtlas=atlas;
-  const enemies=session?.registry?.data?.enemies||{},towers=session?.registry?.data?.towers||{};
-  const enemyIds=Object.keys(enemies).sort(),towerIds=Object.keys(towers).sort();
-  const spriteVersion=this.config.cameraModes?.spriteBakeVersion||1;
-  const ids=['enemies:'+enemyIds.join(','),'towers:'+towerIds.join(',')].join('|');
-  await atlas.buildCached('sprite-atlas-v'+spriteVersion+'-'+ids,()=>{
-   const entries=[];
-   for(const id of enemyIds)entries.push({key:'enemy:'+id,image:makeEnemySprite(id)});
-   for(const id of towerIds)for(let tier=1;tier<=3;tier++)entries.push({key:'ward:'+id+':'+tier,image:makeWardSprite(id,tier)});
-   return entries;
-  });
-  if(generation!==this.initGeneration)atlas.dispose();
- }
  drawSprite(key,x,y,width,height){
-  const frame=this.spriteAtlas.frames.get(key);if(!frame)return false;
-  this.ctx.drawImage(this.spriteAtlas.canvas,frame.x,frame.y,frame.width,frame.height,x,y,width,height);return true;
+  const frame=this.spriteAtlas.frames.get(key);
+  if(frame&&this.spriteAtlas.canvas){this.ctx.drawImage(this.spriteAtlas.canvas,frame.x,frame.y,frame.width,frame.height,x,y,width,height);return true}
+  if(!this.missingFrames.has(key)){this.missingFrames.add(key);this.doctor.reportError(new Error('Missing atlas frame: '+key),'atlas')}
+  const ctx=this.ctx;ctx.save();ctx.fillStyle='#ff35dd';ctx.strokeStyle='#24102b';ctx.lineWidth=3;ctx.fillRect(x,y,width,height);ctx.strokeRect(x,y,width,height);
+  ctx.fillStyle='#1e1026';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText('MISSING',x+width*.5,y+height*.5);ctx.restore();
+  return true;
  }
  drawBackground(time){
   const ctx=this.ctx,w=this.viewWidth,h=this.viewHeight;
-  ctx.fillStyle='#0a2419';ctx.fillRect(0,0,w,h);
-  // Soft drifting pollen uses cached solid colours; the static map holds the vignette.
-  ctx.globalAlpha=.13;
-  for(let i=0;i<14;i++){const x=(i*.137*w+Math.sin(time*.00025+i)*14)%w,y=(i*.241*h+Math.cos(time*.00019+i)*11)%h;
-   ctx.fillStyle=i%3===0?'#e6d49b':'#b8dca7';ctx.beginPath();ctx.arc(x,y,1.4+(i%3)*.45,0,Math.PI*2);ctx.fill()}
+  const bg=ctx.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#345e3d');bg.addColorStop(.5,'#173d2c');bg.addColorStop(1,'#09251b');ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+  // When aspect changes after load, extend the forest artwork behind the fitted map image.
+  for(let i=0;i<22;i++){
+   const x=(i*.137*w+Math.sin(time*.00013+i)*10)%w,y=(i*.277*h+Math.cos(time*.00011+i)*9)%h,r=Math.max(8,Math.min(w,h)*(.025+(i%4)*.008));
+   ctx.fillStyle=i%3?'#0e3022':'#527b4a';ctx.globalAlpha=.48;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#9cbd71';ctx.globalAlpha=.16;ctx.beginPath();ctx.arc(x-r*.22,y-r*.3,r*.55,0,Math.PI*2);ctx.fill();
+  }
   ctx.globalAlpha=1;
+  const v=ctx.createRadialGradient(w*.5,h*.5,Math.min(w,h)*.16,w*.5,h*.5,Math.max(w,h)*.82);v.addColorStop(0,'#0c2a1c00');v.addColorStop(1,'#071b13aa');ctx.fillStyle=v;ctx.fillRect(0,0,w,h);
  }
  drawWard(tower){
   const p=this.mapToScreen(tower.position.x,tower.position.z),unit=this.mapRect.width/this.worldW;
-  const size=unit*2.9*(tower.level===3?1.1:tower.level===2?1.05:1),ctx=this.ctx;
-  ctx.save();ctx.fillStyle='#07150c99';ctx.beginPath();ctx.ellipse(p.x,p.y+size*.35,size*.52,size*.2,0,0,Math.PI*2);ctx.fill();
+  const width=unit*(tower.def.id==='aether'?4.8:4.55)*(tower.level===3?1.12:tower.level===2?1.06:1);
+  const height=width*1.17,ctx=this.ctx;
+  ctx.save();
+  const shadow=ctx.createRadialGradient(p.x+width*.1,p.y+height*.26,1,p.x+width*.08,p.y+height*.26,width*.68);
+  shadow.addColorStop(0,'#102117aa');shadow.addColorStop(1,'#10211700');ctx.fillStyle=shadow;
+  ctx.beginPath();ctx.ellipse(p.x+width*.1,p.y+height*.28,width*.65,width*.22,-.12,0,Math.PI*2);ctx.fill();
   if(tower===this.session.selectedTower){
    const rangeRadius=tower.range*unit;
-   ctx.fillStyle='#edce8b0c';ctx.beginPath();ctx.arc(p.x,p.y,rangeRadius,0,Math.PI*2);ctx.fill();
-   ctx.strokeStyle='#f0d58b';ctx.lineWidth=2;ctx.setLineDash([7,5]);ctx.beginPath();ctx.arc(p.x,p.y,rangeRadius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+   ctx.fillStyle='#edce8b10';ctx.beginPath();ctx.arc(p.x,p.y,rangeRadius,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#e5cf87';ctx.lineWidth=2.4;ctx.setLineDash([8,6]);ctx.beginPath();ctx.arc(p.x,p.y,rangeRadius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
   }
-  this.drawSprite('ward:'+tower.def.id+':'+tower.level,p.x-size*.62,p.y-size*1.06,size*1.24,size*1.4);ctx.restore();this.spriteCount++;this.canvasOps+=3;
+  this.drawSprite('ward:'+tower.def.id+':'+tower.level,p.x-width*.5,p.y-height*.84,width,height);
+  ctx.restore();this.spriteCount++;this.visibleEntityCount++;this.canvasOps+=4;
  }
  drawEnemy(enemy,time){
-  if(enemy.def.behaviors?.includes('stealth')&&!this.session.isRevealed(enemy))return;
   const p=this.mapToScreen(enemy.position.x,enemy.position.z),ctx=this.ctx,unit=this.mapRect.width/this.worldW;
-  const size=unit*(enemy.def.id==='boss'?2.9:enemy.def.id==='brute'||enemy.def.id==='miniBoss'?2.35:1.85);
-  const bob=Math.sin(time*.006+enemy.progress*17)*2;
-  ctx.save();ctx.fillStyle='#07150c77';ctx.beginPath();ctx.ellipse(p.x,p.y+size*.3,size*.46,size*.16,0,0,Math.PI*2);ctx.fill();
-  if(enemy.air){ctx.globalAlpha=.45;ctx.beginPath();ctx.ellipse(p.x,p.y+size*.56,size*.55,size*.2,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1}
-  this.drawSprite('enemy:'+enemy.def.id,p.x-size*.5,p.y-size*.72+bob,size,size);
-  const ratio=clamp(enemy.hp/Math.max(1,enemy.maxHp),0,1),barW=size*.82,barY=p.y-size*.83+bob;
-  ctx.fillStyle='#06170fee';ctx.fillRect(p.x-barW*.5,barY,barW,4);
-  ctx.fillStyle=ratio>.55?'#91df9d':ratio>.25?'#e4c67e':'#e18a78';ctx.fillRect(p.x-barW*.5,barY,barW*ratio,4);
-  ctx.restore();this.spriteCount++;this.canvasOps+=3;
+  if(enemy.def.behaviors?.includes('stealth')&&!this.session.isRevealed(enemy)){this.culledEntityCount++;return}
+  const width=unit*(enemy.def.id==='boss'?3.6:enemy.def.id==='brute'||enemy.def.id==='miniBoss'?3.05:2.58);
+  const height=width*1.1,bob=enemy.air?Math.sin(time*.006+enemy.progress*17)*3:Math.sin(time*.004+enemy.progress*9)*1.4;
+  const shadowX=p.x+width*.12,shadowY=p.y+height*.28;
+  ctx.save();ctx.fillStyle='#0c1a125c';ctx.beginPath();ctx.ellipse(shadowX,shadowY,width*(enemy.air?.30:.48),width*(enemy.air?.11:.17),-.12,0,Math.PI*2);ctx.fill();
+  if(enemy.air){ctx.fillStyle='#a6d6c433';ctx.beginPath();ctx.ellipse(shadowX,shadowY,width*.42,width*.13,0,0,Math.PI*2);ctx.fill()}
+  this.drawSprite('enemy:'+enemy.def.id,p.x-width*.5,p.y-height*.79+bob,width,height);
+  const ratio=clamp(enemy.hp/Math.max(1,enemy.maxHp),0,1),barW=width*.86,barY=p.y-height*.84+bob;
+  ctx.fillStyle='#08170fee';ctx.fillRect(p.x-barW*.5-1,barY-1,barW+2,6);
+  ctx.fillStyle=ratio>.55?'#9ae39d':ratio>.25?'#edce7c':'#e88d80';ctx.fillRect(p.x-barW*.5,barY,barW*ratio,4);
+  if(enemy.statuses?.size){
+   let icon=0;for(const key of enemy.statuses.keys()){ctx.fillStyle=key==='burn'?'#ff9b57':key==='poison'?'#9fd66e':key==='slow'?'#8ec5f2':'#d0b7ff';ctx.beginPath();ctx.arc(p.x+barW*.5+icon*9,barY-5,3.2,0,Math.PI*2);ctx.fill();icon++;if(icon===3)break}
+  }
+  ctx.restore();this.spriteCount++;this.visibleEntityCount++;this.canvasOps+=5;
  }
  drawProjectile(p){
   const point=this.mapToScreen(p.position.x,p.position.z),ctx=this.ctx,color='#'+(p.color>>>0).toString(16).padStart(6,'0');
-  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.2;ctx.fillStyle=color;ctx.beginPath();ctx.arc(point.x,point.y,11,0,Math.PI*2);ctx.fill();
-  ctx.globalAlpha=1;ctx.fillStyle=color;ctx.beginPath();ctx.arc(point.x,point.y,4,0,Math.PI*2);ctx.fill();ctx.restore();this.canvasOps+=2;
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.28;ctx.fillStyle=color;ctx.beginPath();ctx.arc(point.x,point.y,14,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=1;ctx.fillStyle=color;ctx.beginPath();ctx.arc(point.x,point.y,5,0,Math.PI*2);ctx.fill();ctx.restore();this.canvasOps+=2;
  }
  drawEffects(){
   const effects=this.session.effects,ctx=this.ctx;
-  for(let i=0;i<effects.length;i++){const e=effects[i],position=e.position||(e.mesh&&e.mesh.position);if(!position)continue;const p=this.mapToScreen(position.x,position.z),life=clamp(e.life/e.max,0,1);
-   ctx.save();ctx.globalAlpha=life*.7;ctx.strokeStyle='#'+(e.color>>>0).toString(16).padStart(6,'0');ctx.lineWidth=2.5;
-   ctx.beginPath();ctx.ellipse(p.x,p.y,(1-life)*30+4,(1-life)*14+3,0,0,Math.PI*2);ctx.stroke();ctx.restore();this.canvasOps++}
+  for(let i=0;i<effects.length;i++){const e=effects[i],position=e.position||(e.mesh&&e.mesh.position);if(!position)continue;
+   const p=this.mapToScreen(position.x,position.z),life=clamp(e.life/e.max,0,1);
+   ctx.save();ctx.globalAlpha=life*.68;ctx.strokeStyle='#'+(e.color>>>0).toString(16).padStart(6,'0');ctx.lineWidth=3;
+   ctx.beginPath();ctx.ellipse(p.x,p.y,(1-life)*34+5,(1-life)*15+4,0,0,Math.PI*2);ctx.stroke();ctx.restore();this.canvasOps++;
+  }
  }
  drawDamageText(){
   const labels=this.session.damageText||[],ctx=this.ctx;
-  for(let i=0;i<labels.length;i++){const n=labels[i],p=this.mapToScreen(n.x,n.z),y=p.y-22-(1-n.life/n.max)*16;
-   ctx.save();ctx.globalAlpha=clamp(n.life/n.max,0,1);ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#14251b';
-   ctx.strokeText(String(Math.round(n.amount)),p.x,y);ctx.fillStyle='#fff0c9';ctx.fillText(String(Math.round(n.amount)),p.x,y);ctx.restore();this.canvasOps++}
+  for(let i=0;i<labels.length;i++){const n=labels[i],p=this.mapToScreen(n.x,n.z),y=p.y-25-(1-n.life/n.max)*18;
+   ctx.save();ctx.globalAlpha=clamp(n.life/n.max,0,1);ctx.font='bold 17px system-ui';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#14251b';
+   ctx.strokeText(String(Math.round(n.amount)),p.x,y);ctx.fillStyle='#fff0c9';ctx.fillText(String(Math.round(n.amount)),p.x,y);ctx.restore();this.canvasOps++;
+  }
+ }
+ drawAmbientLife(time){
+  const ctx=this.ctx,w=this.viewWidth,h=this.viewHeight;
+  ctx.save();ctx.globalAlpha=.26;
+  for(let i=0;i<10;i++){
+   const phase=time*.00012+i*1.71,x=(i*.173*w+Math.sin(phase)*26)%w,y=(i*.291*h+Math.cos(phase*.8)*18)%h;
+   ctx.fillStyle=i%3===0?'#f4df9a':'#b9e5a8';ctx.beginPath();ctx.arc(x,y,1.3+(i%3)*.4,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
  }
  renderFrame(delta,time,session){
-  if(session)this.syncEntities(session);const start=performance.now();this.spriteCount=0;this.canvasOps=0;
+  if(session)this.syncEntities(session);
+  const start=performance.now();this.spriteCount=0;this.visibleEntityCount=0;this.culledEntityCount=0;this.rendererEntityCount=0;this.duplicateIdCount=0;this.canvasOps=0;this.textureUploadsThisFrame=0;
   const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);this.drawBackground(time);
   if(this.image){ctx.drawImage(this.image,this.mapRect.x,this.mapRect.y,this.mapRect.width,this.mapRect.height);this.canvasOps++}
-  const s=this.session;
-  if(s){
-   this.drawList.length=0;
-   for(let i=0;i<s.towers.length;i++){const t=s.towers[i];t._fvSortY=t.position.z;this.drawList.push(t)}
-   for(let i=0;i<s.enemies.length;i++){const e=s.enemies[i];e._fvSortY=e.position.z;this.drawList.push(e)}
-   this.drawList.sort(this.sortEntities);
-   for(let i=0;i<this.drawList.length;i++){const item=this.drawList[i];if(item.slot!==undefined&&item.model)this.drawWard(item);else if(item.position&&item.def)this.drawEnemy(item,time)}
-   for(let i=0;i<s.projectiles.length;i++)this.drawProjectile(s.projectiles[i]);
+  const session=this.session;
+  if(session){
+   this.drawList.length=0;this.seenEntityIds.clear();this.renderedEntityIds.clear();
+   for(let i=0;i<session.towers.length;i++){const tower=session.towers[i];tower._fvSortY=tower.position.z;this.drawList.push(tower)}
+   for(let i=0;i<session.enemies.length;i++){const enemy=session.enemies[i];enemy._fvSortY=enemy.position.z;this.drawList.push(enemy)}
+   this.rendererEntityCount=this.drawList.length;
+   for(let i=0;i<this.drawList.length;i++){
+    const item=this.drawList[i],id=String(item.id??item.model?.uuid??'unknown');
+    if(this.seenEntityIds.has(id))this.duplicateIdCount++;else this.seenEntityIds.add(id);
+    const point=this.mapToScreen(item.position.x,item.position.z),pad=48;
+    if(point.x< -pad||point.x>this.viewWidth+pad||point.y< -pad||point.y>this.viewHeight+pad){this.culledEntityCount++;continue}
+    const before=this.visibleEntityCount;
+    if(item.slotIndex!==undefined&&item.model)this.drawWard(item);
+    else if(item.position&&item.def)this.drawEnemy(item,time);
+    if(this.visibleEntityCount>before)this.renderedEntityIds.add(id);
+   }
+   for(let i=0;i<session.projectiles.length;i++)this.drawProjectile(session.projectiles[i]);
    this.drawEffects();this.drawDamageText();
   }
+  this.drawAmbientLife(time);
   const frameMs=this.lastTime?time-this.lastTime:delta*1000;this.lastTime=time;
-  this.frameMs=this.frameMs*.82+frameMs*.18;this.frames++;this.frameClock+=frameMs/1000;
+  this.frameMs=this.frameMs*.82+frameMs*.18;this.frames++;this.frameClock+=frameMs/1000;this.renderedFrames++;
   if(this.frameClock>=1){this.fps=this.frames/this.frameClock;this.frames=0;this.frameClock=0}
+  const entityCount=session?session.towers.length+session.enemies.length:0;
+  const poolStats=this.poolStats(session);
+  this.doctor.record({simulatedEntities:entityCount,rendererEntities:this.rendererEntityCount,visibleSprites:this.visibleEntityCount,
+   culledEntities:this.culledEntityCount,duplicateIds:this.duplicateIdCount,atlasPages:this.spriteAtlas.ready?this.spriteAtlas.pageCount:0,
+   atlasFrames:this.spriteAtlas.frames.size,textureUploads:this.textureUploadsThisFrame,poolAcquires:poolStats.acquires,poolReleases:poolStats.releases,
+   mapBakes:this.mapBakeCount,atlasBakes:this.atlasBakeCount,bakeAfterReady:this.bakeAfterReady,fps:this.fps,frameMs:this.frameMs});
   if(this.profilerVisible)this.updateProfiler(performance.now()-start);
  }
+ poolStats(session){
+  let acquires=session?.renderPoolAcquireCount||0,releases=session?.renderPoolReleaseCount||0;
+  const factories=session?.enemyFactory;
+  if(factories?.pools)for(const pool of factories.pools.values()){acquires+=pool.acquireCount||0;releases+=pool.releaseCount||0}
+  if(session?.projectilePool){acquires+=session.projectilePool.acquireCount||0;releases+=session.projectilePool.releaseCount||0}
+  return {acquires,releases};
+ }
  updateProfiler(cpu){
+  const atlas=this.spriteAtlas,bytes=atlas?.estimatedBytes||0;
   this.profiler.textContent='FANTASY VEIL · 2D FIXED'+
-   '\nFPS '+this.fps.toFixed(1)+' · FRAME '+this.frameMs.toFixed(2)+' ms'+
-   '\nCPU CANVAS '+cpu.toFixed(2)+' ms'+
-   '\nCANVAS OPS '+this.canvasOps+' · SPRITES '+this.spriteCount+
-   '\nATLAS '+this.spriteAtlas.frames.size+' SPRITES · '+(this.spriteAtlas.canvas.width*this.spriteAtlas.canvas.height*4/1048576).toFixed(1)+' MB'+
-   ' · '+(this.spriteAtlas.cached?'CACHED':'BAKED')+
-   '\nMAP BAKE '+(this.bakeCached?'INDEXEDDB CACHE':'GENERATED')+
-   '\nBAKE KEY '+String(this.bakeKey||'').slice(0,42);
+   '\nFPS '+this.fps.toFixed(1)+' · FRAME '+this.frameMs.toFixed(2)+' ms · CPU '+cpu.toFixed(2)+' ms'+
+   '\nENTITIES '+this.rendererEntityCount+' · VISIBLE '+this.visibleEntityCount+' · CULLED '+this.culledEntityCount+
+   '\nATLAS '+atlas.frames.size+' SPRITES · '+(bytes/1048576).toFixed(1)+' MB · '+atlas.pageCount+' PAGE'+
+   '\nMAP '+(this.bakeCached?'INDEXEDDB':'BAKED')+' · '+this.image?.width+'×'+this.image?.height+
+   '\nPATH SELF-TEST '+(this.pathTest?.ok?'PASS':'CHECK')+' · UPLOADS '+this.textureUploadsThisFrame+
+   '\nBAKES '+this.mapBakeCount+' MAP / '+this.atlasBakeCount+' ATLAS';
  }
  setProfilerVisible(value){this.profilerVisible=!!value;this.profiler.hidden=!value}
+ setRenderDoctorVisible(value){return this.doctor.toggle(value)}
+ async exportMapPNG(){
+  if(!this.image)throw new Error('The fixed map is not ready yet.');
+  const canvas=document.createElement('canvas');canvas.width=this.image.width;canvas.height=this.image.height;
+  canvas.getContext('2d').drawImage(this.image,0,0);
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+  if(!blob)throw new Error('The map PNG could not be created.');
+  const url=URL.createObjectURL(blob),anchor=document.createElement('a');
+  anchor.href=url;anchor.download='fantasy-veil-'+(this.map?.id||'map')+'-2d-bake.png';anchor.click();
+  URL.revokeObjectURL(url);this.pngExportCount++;return true;
+ }
  recenter(){}
- async setWorld(map,world,session){this.initGeneration++;this.image?.close?.();this.image=null;return this.init(map,world,session)}
+ async setWorld(map,world,session){return this.init(map,world,session)}
  dispose(){
-  this.initGeneration++;
-  this.resizeObserver?.disconnect();this.canvas.removeEventListener('pointerdown',this.onPointerDown,true);this.canvas.removeEventListener('pointermove',this.onPointerMove,true);this.canvas.removeEventListener('pointerup',this.onPointerUp,true);this.canvas.removeEventListener('pointercancel',this.onPointerUp,true);this.pointerStates.clear();this.image?.close?.();this.image=null;this.cache.dispose();
-  this.spriteAtlas.dispose();this.profiler.remove();
+  this.initGeneration++;this.ready=false;
+  this.resizeObserver?.disconnect();
+  this.canvas.removeEventListener('pointerdown',this.onPointerDown,true);this.canvas.removeEventListener('pointermove',this.onPointerMove,true);
+  this.canvas.removeEventListener('pointerup',this.onPointerUp,true);this.canvas.removeEventListener('pointercancel',this.onPointerUp,true);
+  this.canvas.removeEventListener('contextlost',this.onContextLost);this.canvas.removeEventListener('contextrestored',this.onContextRestored);
+  this.pointerStates.clear();this.image?.close?.();this.image=null;this.cache.dispose();this.spriteAtlas.dispose();this.profiler.remove();this.doctor.dispose();
  }
 }

@@ -31,6 +31,8 @@ export class UIController{
   this.el('debug-skip').onclick=()=>this.app.debugSkipWave();
   this.el('debug-render-doctor').onclick=()=>this.app.setRenderDoctorVisible(!this.app.renderModes?.fixed.doctor.visible);
   this.el('debug-export-map').onclick=()=>this.app.export2DMap();
+   this.el('debug-flicker-toggle').onclick=()=>{const visible=this.app.setFlickerDetectorVisible(!this.app.renderModes?.flickerDetector.enabled);this.el('debug-flicker-toggle').textContent=visible?'HIDE FLICKER':'SHOW FLICKER'};
+   this.el('debug-flicker-report').onclick=()=>this.app.printFlickerReport();
   window.addEventListener('keydown',e=>{if(e.key==='F3'){this.el('debug-panel').hidden=!this.el('debug-panel').hidden;this.app.renderModes?.setProfilerVisible(!(this.app.renderModes.mode==='fixed2d'?this.app.renderModes.fixed.profilerVisible:this.app.renderer.profileVisible))}if(e.key==='Escape'&&this.app.state.current==='Playing')this.app.pause()});
  }
  buildWardCards(){
@@ -132,6 +134,12 @@ export class UIController{
   this.el('dialogue-progress').textContent=meta.remaining?('THE STORY CONTINUES · '+meta.remaining+' MORE'):'THE VEILBOUND GROVE';
   panel.hidden=false;
  }
- toast(message){const e=this.el('toast');e.textContent=message;e.classList.add('visible');clearTimeout(this.toastTimer);this.toastTimer=setTimeout(()=>e.classList.remove('visible'),2100)}
+ toast(message){
+  const e=this.el('toast');e.textContent=message;e.classList.add('visible');
+  const detector=this.app.renderModes?.flickerDetector;
+  if(this.toastTimer){if(detector)detector.clearTimeout(this.toastTimer,'toast-replaced');else clearTimeout(this.toastTimer)}
+  const hide=()=>e.classList.remove('visible');
+  this.toastTimer=detector?detector.scheduleTimeout(hide,2100,'toast-hide'):setTimeout(hide,2100);
+ }
  updateDebug(){if(this.el('debug-panel').hidden||!this.app.renderer)return;if(this.app.renderModes?.mode==='fixed2d'){const r=this.app.renderModes.fixed;this.el('debug-stats').textContent='FPS '+r.fps.toFixed(0)+' · Canvas ops '+r.canvasOps+' · Sprites '+r.spriteCount;return}const s=this.app.renderer.stats;this.el('debug-stats').textContent='FPS '+this.app.renderer.fps.toFixed(0)+' · Draw calls '+s.calls+' · Triangles '+s.triangles}
 }

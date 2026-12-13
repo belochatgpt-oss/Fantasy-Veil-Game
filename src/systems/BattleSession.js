@@ -9,7 +9,7 @@ export class BattleSession{
  constructor({world,renderer,registry,wardFactory,enemyFactory,events,config,progression}){
   this.world=world;this.map=world.map;this.renderer=renderer;this.registry=registry;this.wardFactory=wardFactory;this.enemyFactory=enemyFactory;this.events=events;this.config=config;this.progression=progression;
   this.rng=new SeededRandom(this.map.chapter*1801+77);this.waves=new WaveSystem(this.map,registry.data.enemies,config.economy,config.difficulty,events);this.status=new StatusSystem(registry.data.statuses,events);this.abilities=new AbilitySystem(registry.data.abilities,this.status,events);
-  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.damageNumberPool=[];this.damageText=[];this.damageTextPool=[];this.effect2dPool=[];this.renderMode='free25d';this.maxDamageNumbers=config.performance?.maxDamageNumbers||48;
+  this.enemies=[];this.towers=[];this.projectiles=[];this.effects=[];this.damageNumberPool=[];this.damageText=[];this.damageTextPool=[];this.effect2dPool=[];this.renderPoolAcquireCount=0;this.renderPoolReleaseCount=0;this.renderMode='free25d';this.maxDamageNumbers=config.performance?.maxDamageNumbers||48;
   this.groundPaths=world.pathCurves.filter(p=>p.lane!=='air');this.airPaths=world.pathCurves.filter(p=>p.lane==='air');
   this.statusDamageHandler=(target,damage)=>this.damage(target,damage,'nature','status');this.spawnFromWave=(def,wave)=>this.spawnEnemy(def,wave);this.waveClearHandler=result=>this.clearWave(result.reward,result.wave);this.projectileStart=new THREE.Vector3();this.auraUpdateTimer=0;
   this.projectileGeometry=new THREE.IcosahedronGeometry(.12,1);
@@ -141,7 +141,7 @@ export class BattleSession{
  effect(position,color=0xa4e0b1,scale=1){
   if(this.renderMode==='fixed2d'){
    const effect=this.effect2dPool.pop()||{position:new THREE.Vector3()};
-   effect.position.copy(position);effect.color=color;effect.scale=scale;effect.life=.55;effect.max=.55;effect.dead=false;effect.mesh=null;
+   this.renderPoolAcquireCount++;effect.position.copy(position);effect.color=color;effect.scale=scale;effect.life=.55;effect.max=.55;effect.dead=false;effect.mesh=null;
    this.effects.push(effect);return;
   }
   const effect=this.effectPool.acquire({position,color,scale});this.effects.push(effect);
@@ -157,6 +157,7 @@ export class BattleSession{
   if(this.renderMode==='fixed2d'){
    let label=this.damageTextPool.pop();
    if(!label)label={x:0,z:0,amount:0,life:0,max:.68};
+   this.renderPoolAcquireCount++;
    label.x=position.x;label.z=position.z;label.amount=amount;label.life=label.max;
    this.damageText.push(label);return;
   }
@@ -260,13 +261,13 @@ export class BattleSession{
 
   for(let i=this.effects.length-1;i>=0;i--){
    const e=this.effects[i];e.life-=dt;if(e.mesh){e.mesh.scale.setScalar(1+(1-e.life/e.max)*e.scale*2);e.mesh.material.opacity=Math.max(0,e.life/e.max)*.75}
-   if(e.life<=0){if(e.mesh)this.effectPool.release(e);else this.effect2dPool.push(e);e.dead=true;this.effects.splice(i,1)}
+   if(e.life<=0){if(e.mesh)this.effectPool.release(e);else{this.effect2dPool.push(e);this.renderPoolReleaseCount++}e.dead=true;this.effects.splice(i,1)}
   }
   if(this.renderMode!=='fixed2d')for(let i=this.damageNumbers.length-1;i>=0;i--){
    const n=this.damageNumbers[i];n.life-=dt;n.sprite.position.y+=dt*.7;n.material.opacity=Math.max(0,n.life/n.max);
    if(n.life<=0){n.sprite.visible=false;this.damageNumberPool.push(n);this.damageNumbers.splice(i,1)}
   }
-  for(let i=this.damageText.length-1;i>=0;i--){const label=this.damageText[i];label.life-=dt;if(label.life<=0){this.damageTextPool.push(label);this.damageText.splice(i,1)}}
+  for(let i=this.damageText.length-1;i>=0;i--){const label=this.damageText[i];label.life-=dt;if(label.life<=0){this.damageTextPool.push(label);this.renderPoolReleaseCount++;this.damageText.splice(i,1)}}
 
   this.waves.checkClear(this.waveClearHandler);
   this.comboTime-=dt;if(this.comboTime<=0)this.combo=0;

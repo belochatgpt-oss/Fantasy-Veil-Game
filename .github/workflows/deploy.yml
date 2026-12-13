@@ -31,6 +31,8 @@ jobs:
         run: npm run check:performance
       - name: Validate render modes and world shell
         run: npm run check:render-modes
+      - name: Validate map bake aspect ratios and world data
+        run: npm run check:map-bake
       - name: Validate all content JSON
         run: npm run check:content
       - name: Validate manifest

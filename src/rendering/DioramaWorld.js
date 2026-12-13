@@ -11,6 +11,7 @@ export class DioramaWorld{
   stone:this.tx.material('stone',{roughness:.8,clearcoat:.15}),
   bark:this.tx.material('bark',{roughness:.88}),
   leaves:this.tx.material('leaves',{roughness:.72,clearcoat:.18,wind:true}),
+  canopy:new THREE.MeshPhysicalMaterial({color:0xb9df8a,roughness:.78,metalness:0,clearcoat:.28,clearcoatRoughness:.62,sheen:.5,sheenColor:0xc9efa0}),
   gold:this.tx.material('gold',{roughness:.24,metalness:.72,clearcoat:.8}),
   crystal:this.tx.material('crystal',{roughness:.16,metalness:.12,clearcoat:1,emissive:0x8b65dd,emissiveIntensity:.5}),
   water:this.tx.material('water',{roughness:.12,metalness:.2,clearcoat:1})
@@ -35,7 +36,7 @@ export class DioramaWorld{
   const trunkGeo=new THREE.CylinderGeometry(.13,.25,2.15,7);
   const crownGeo=new THREE.IcosahedronGeometry(.78,1);
   const trunkBatch=new THREE.InstancedMesh(trunkGeo,this.materials.bark,count);
-  const crownBatch=new THREE.InstancedMesh(crownGeo,this.materials.leaves,count*4);
+  const crownBatch=new THREE.InstancedMesh(crownGeo,this.materials.canopy,count*4);
   const mountainGeo=new THREE.DodecahedronGeometry(1,1);
   const mountainMat=new THREE.MeshStandardMaterial({color:0x344f42,roughness:1});
   const mountains=new THREE.InstancedMesh(mountainGeo,mountainMat,Math.max(16,this.q.shellMountainCount||34));
@@ -218,10 +219,10 @@ export class DioramaWorld{
   if(!count)return;
   const trunkGeo=new THREE.CylinderGeometry(.18,.36,2.8,10,2);
   const branchGeo=new THREE.CylinderGeometry(.065,.16,1.55,8,2);
-  const canopyGeo=new THREE.IcosahedronGeometry(.92,1);
+  const canopyGeo=new THREE.IcosahedronGeometry(1.02,1);
   const trunks=new THREE.InstancedMesh(trunkGeo,this.materials.bark,count);
   const branches=new THREE.InstancedMesh(branchGeo,this.materials.bark,count*3);
-  const crowns=new THREE.InstancedMesh(canopyGeo,this.materials.leaves,count*9);
+  const crowns=new THREE.InstancedMesh(canopyGeo,this.materials.canopy,count*9);
   const dummy=new THREE.Object3D(),up=new THREE.Vector3(0,1,0);
   let trunkIndex=0,branchIndex=0,crownIndex=0,tries=0;
   while(trunkIndex<count&&tries<count*12){
@@ -252,17 +253,17 @@ export class DioramaWorld{
   const trunk=mesh(new THREE.CylinderGeometry(.18,.36,2.8,9),this.materials.bark,tree,[0,1.35,0]);trunk.rotation.z=this.rng.range(-.1,.1);
   for(let b=0;b<3;b++){let a=b*Math.PI*2/3,branch=mesh(new THREE.CylinderGeometry(.07,.16,1.5,7),this.materials.bark,tree,[Math.cos(a)*.42,2.05,Math.sin(a)*.42]);branch.rotation.z=Math.cos(a)*-.65;branch.rotation.x=Math.sin(a)*.65}
   const canopy=new THREE.Group();canopy.position.y=3.05;tree.add(canopy);
-  for(let i=0;i<9;i++){let a=i*2.4,r=this.rng.range(.25,1.05),leaf=mesh(new THREE.IcosahedronGeometry(this.rng.range(.55,.9),1),this.materials.leaves,canopy,[Math.cos(a)*r,this.rng.range(-.15,1.15),Math.sin(a)*r]);leaf.scale.set(1.15,.8,.95);leaf.rotation.set(this.rng.range(-.2,.2),a,this.rng.range(-.2,.2));this.animated.push({object:leaf,kind:'sway',phase:this.rng.range(0,6),base:leaf.rotation.z})}
+  for(let i=0;i<9;i++){let a=i*2.4,r=this.rng.range(.25,1.05),leaf=mesh(new THREE.IcosahedronGeometry(this.rng.range(.55,.9),1),this.materials.canopy,canopy,[Math.cos(a)*r,this.rng.range(-.15,1.15),Math.sin(a)*r]);leaf.scale.set(1.15,.8,.95);leaf.rotation.set(this.rng.range(-.2,.2),a,this.rng.range(-.2,.2));this.animated.push({object:leaf,kind:'sway',phase:this.rng.range(0,6),base:leaf.rotation.z})}
   this.animated.push({object:canopy,kind:'canopy',phase:this.rng.range(0,6),base:canopy.rotation.z});
  }
  makeInstancedDecor(kind,count){
   if(!count)return;let geo,mat;
-  if(kind==='rock'){geo=new THREE.DodecahedronGeometry(.3,0);mat=this.materials.stone}
+  if(kind==='rock'){geo=new THREE.DodecahedronGeometry(.43,1);mat=this.materials.stone}
   else if(kind==='fern'){geo=new THREE.ConeGeometry(.11,.85,5);mat=this.materials.leaves}
   else if(kind==='mushroom'){geo=new THREE.ConeGeometry(.22,.16,10);mat=this.glowMaterial(0xc47c87,0x713d50)}
   else{geo=new THREE.SphereGeometry(.055,7,6);mat=this.glowMaterial(0xe9d49b,0x8a6f28)}
   const inst=new THREE.InstancedMesh(geo,mat,count),dummy=new THREE.Object3D();let i=0,tries=0;
-  while(i<count&&tries<count*8){tries++;const x=this.rng.range(-this.map.size.width*.5+1.2,this.map.size.width*.5-1.2),z=this.rng.range(-this.map.size.depth*.5+1.2,this.map.size.depth*.5-1.2);if(this.nearAnyPath(x,z,.8)||this.nearSlot(x,z,.7))continue;const y=this.heightAt(x,z),s=this.rng.range(.55,1.6);dummy.position.set(x,y+(kind==='fern'?.25:kind==='rock'?.1:kind==='mushroom'?.1:.06),z);dummy.rotation.set(this.rng.range(-.2,.2),this.rng.range(0,6),this.rng.range(-.2,.2));dummy.scale.set(s,kind==='fern'?s*1.6:s,s);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);if(kind==='flower'){const col=new THREE.Color(this.rng.pick([0xe8d18d,0xc9a7dd,0xb8dfae]));inst.setColorAt(i,col)}i++}
+  while(i<count&&tries<count*8){tries++;const x=this.rng.range(-this.map.size.width*.5+1.2,this.map.size.width*.5-1.2),z=this.rng.range(-this.map.size.depth*.5+1.2,this.map.size.depth*.5-1.2);if(this.nearAnyPath(x,z,.8)||this.nearSlot(x,z,.7))continue;const y=this.heightAt(x,z),s=kind==='rock'?this.rng.range(.8,1.75):this.rng.range(.55,1.6);dummy.position.set(x,y+(kind==='fern'?.25:kind==='rock'?.17:kind==='mushroom'?.1:.06),z);dummy.rotation.set(this.rng.range(-.2,.2),this.rng.range(0,6),this.rng.range(-.2,.2));dummy.scale.set(s,kind==='fern'?s*1.6:s,s);dummy.updateMatrix();inst.setMatrixAt(i,dummy.matrix);if(kind==='flower'){const col=new THREE.Color(this.rng.pick([0xe8d18d,0xc9a7dd,0xb8dfae]));inst.setColorAt(i,col)}else if(kind==='rock'){const col=new THREE.Color(this.rng.pick([0x9ba98f,0x778b7b,0x66776b,0xaaa98b]));inst.setColorAt(i,col)}i++}
   inst.count=i;inst.instanceMatrix.needsUpdate=true;inst.castShadow=kind==='rock';inst.receiveShadow=false;this.groups.decor.add(inst)
  }
  buildLanterns(){

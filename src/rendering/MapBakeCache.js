@@ -52,7 +52,7 @@ export class MapBakeCache{
    this.misses++;
    const generated=await bake();
    const canvas=generated.canvas||generated;
-   const metadata=generated.canvas?{worldW:generated.worldW,worldD:generated.worldD,ppu:generated.ppu,aspect:generated.frame?.aspect||options.aspect}:null;
+   const metadata=generated.canvas?{worldW:generated.worldW,worldD:generated.worldD,ppu:generated.ppu,aspect:generated.frame?.aspect||options.aspect,frame:generated.frame,paths:generated.paths}:null;
    await this.write(key,canvas,bakeVersion,metadata);
    if(typeof createImageBitmap==='function'){
     try{return {image:await createImageBitmap(canvas),metadata,key,cached:false}}catch{}

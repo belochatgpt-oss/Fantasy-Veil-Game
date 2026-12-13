@@ -123,7 +123,7 @@ export class Render2DFixed extends RenderBackend{
   this.profiler.style.cssText='position:fixed;z-index:145;left:10px;top:10px;padding:9px 12px;border:1px solid #d7bd7b99;border-radius:6px;background:#06180ff2;color:#efe3c5;font:700 10px/1.55 ui-monospace,monospace;white-space:pre;pointer-events:none;box-shadow:0 8px 25px #0008';
   root.appendChild(this.profiler);this.doctor=new RenderDoctor(root);
   this.margin=this.config.cameraModes?.twoDFrameMargin??8;
-  this.maxDimension=Math.min(4096,this.config.cameraModes?.bakeMaxDimension||4096);
+  this.maxDimension=Math.min(4096,this.config.cameraModes?.bakeMaxDimension||4096);this.qualityName='Crisp';
   this.point={x:0,y:0};this.pngExportCount=0;this.ambientTime=0;
   this.onPointerDown=event=>{
    if(this.pointerStates.size>0)this.gestureSuppressed=true;
@@ -151,9 +151,10 @@ export class Render2DFixed extends RenderBackend{
   const margin=this.margin,bakeVersion=this.config.cameraModes?.bakeVersion||MAP_BAKE_VERSION;
   const deviceTier=this.config.performance?.max2dDpr>=2.5?'ultra':this.config.performance?.max2dDpr>=1.75?'high':'balanced';
   const frame=getMapBakeFrame(map,margin,aspect);
+  const qualityScale=this.qualityName==='Crisp'?1.15:this.qualityName==='Balanced'?.88:.68;
   const task=(async()=>{
-   const result=await this.cache.getOrCreate(map,margin,()=>bakeMap(map,{margin,aspect,maxDimension:this.maxDimension}),bakeVersion,
-    {resolution:this.maxDimension,aspect,deviceTier});
+   const result=await this.cache.getOrCreate(map,margin,()=>bakeMap(map,{margin,aspect,maxDimension:this.maxDimension,qualityScale}),bakeVersion,
+    {resolution:this.maxDimension,aspect,deviceTier:deviceTier+'-'+this.qualityName});
    if(generation!==this.initGeneration){result.image?.close?.();return false}
    const metadata=result.metadata||{worldW:frame.worldW,worldD:frame.worldD,ppu:result.image.width/frame.worldW,aspect};
    // Validate real pixels from the baked image, including IndexedDB cache hits.
@@ -162,11 +163,11 @@ export class Render2DFixed extends RenderBackend{
    const ppu=metadata.ppu||checkCanvas.width/metadata.worldW;
    const descriptor={canvas:checkCanvas,worldW:metadata.worldW,worldD:metadata.worldD,paths:metadata.paths||[],
     worldToCanvas:(x,z)=>({x:(x+metadata.worldW*.5)*ppu,y:(z+metadata.worldD*.5)*ppu})};
-   let validation=validateMapBake(descriptor,map);
+   let validation=validateMapBake(descriptor,map);this.pathTest=validation;
    if(!validation.ok){
     console.warn('[Fantasy Veil Map Bake] Path pixel self-test failed; regenerating once.',validation.failures);
     const regenerated=bakeMap(map,{margin,aspect,maxDimension:this.maxDimension});
-    validation=validateMapBake(regenerated,map);
+    validation=validateMapBake(regenerated,map);this.pathTest=validation;
     if(!validation.ok)throw new Error('Map bake self-test failed: path pixels are missing along one or more route splines.');
     await this.cache.write(result.key,regenerated.canvas,bakeVersion,{worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect,frame:regenerated.frame,paths:regenerated.paths});
     result.image?.close?.();result.image=await createImageBitmap(regenerated.canvas);result.metadata={worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect};
@@ -368,7 +369,15 @@ export class Render2DFixed extends RenderBackend{
    '\nATLAS '+atlas.frames.size+' SPRITES · '+(bytes/1048576).toFixed(1)+' MB · '+atlas.pageCount+' PAGE'+
    '\nMAP '+(this.bakeCached?'INDEXEDDB':'BAKED')+' · '+this.image?.width+'×'+this.image?.height+
    '\nPATH SELF-TEST '+(this.pathTest?.ok?'PASS':'CHECK')+' · UPLOADS '+this.textureUploadsThisFrame+
-   '\nBAKES '+this.mapBakeCount+' MAP / '+this.atlasBakeCount+' ATLAS';
+   '\n2D QUALITY '+this.qualityName+' · BAKES '+this.mapBakeCount+' MAP / '+this.atlasBakeCount+' ATLAS';
+ }
+ setQuality(name){
+  const presets={Crisp:4096,Balanced:3072,Fast:2048};
+  if(!presets[name])throw new Error('Unknown 2D quality preset: '+name);
+  if(name===this.qualityName)return this.readyPromise;
+  this.qualityName=name;this.maxDimension=Math.min(presets[name],this.config.cameraModes?.bakeMaxDimension||4096);
+  if(this.map)return this.init(this.map,this.world,this.session);
+  return Promise.resolve(false);
  }
  setProfilerVisible(value){this.profilerVisible=!!value;this.profiler.hidden=!value}
  setRenderDoctorVisible(value){return this.doctor.toggle(value)}

@@ -20,6 +20,31 @@
     "waterEdges": [
       "east",
       "south"
+    ],
+    "seed": 19071,
+    "blendWidth": 12,
+    "playableFlatten": 0.82,
+    "biomes": [
+      {
+        "id": "meadow",
+        "color": "#4f9a4b",
+        "weight": 1
+      },
+      {
+        "id": "forest-floor",
+        "color": "#365d3f",
+        "weight": 0.35
+      },
+      {
+        "id": "riverbank",
+        "color": "#a88a60",
+        "weight": 0.2
+      },
+      {
+        "id": "rock",
+        "color": "#78877b",
+        "weight": 0.08
+      }
     ]
   },
   "camera": {
@@ -44,101 +69,103 @@
     {
       "id": "north-route",
       "lane": "ground",
+      "width": 3,
       "points": [
         [
           -19,
           0
         ],
         [
-          -10,
+          -15,
           0
         ],
         [
-          -6,
+          -11,
           -4
         ],
         [
-          -2,
+          -7,
+          -5
+        ],
+        [
+          -3,
           -4
         ],
         [
-          2,
-          0
+          1,
+          -1
         ],
         [
-          7,
-          0
-        ],
-        [
-          11,
-          3
-        ],
-        [
-          19,
-          3
+          6,
+          1
         ]
-      ]
+      ],
+      "mergeInto": "heartroot-approach"
     },
     {
       "id": "south-route",
       "lane": "ground",
+      "width": 3,
       "points": [
         [
           -19,
           -3
         ],
         [
-          -10,
+          -15,
           -3
         ],
         [
-          -6,
-          2
+          -11,
+          1
         ],
         [
-          -2,
-          2
-        ],
-        [
-          2,
-          0
-        ],
-        [
-          7,
-          0
-        ],
-        [
-          11,
+          -7,
           3
         ],
         [
-          19,
-          3
+          -3,
+          2
+        ],
+        [
+          1,
+          1.4
+        ],
+        [
+          6,
+          1
         ]
-      ]
+      ],
+      "mergeInto": "heartroot-approach"
     },
     {
       "id": "sky-lane",
       "lane": "air",
+      "width": 1.15,
+      "height": 4.2,
       "points": [
         [
-          -19,
-          5
-        ],
-        [
-          -8,
-          7
-        ],
-        [
-          0,
+          -20,
           6
         ],
         [
-          8,
-          7
+          -13,
+          8
         ],
         [
-          19,
+          -5,
+          6.5
+        ],
+        [
+          3,
+          7.5
+        ],
+        [
+          11,
+          6
+        ],
+        [
+          20,
           3
         ]
       ]
@@ -237,7 +264,9 @@
       19,
       0,
       3
-    ]
+    ],
+    "plazaRadius": 4.2,
+    "landmark": "heartroot"
   },
   "waves": [
     {
@@ -307,5 +336,94 @@
     }
   ],
   "music": "grove-awakening",
-  "portrait": "chapter-01"
+  "portrait": "chapter-01",
+  "version": 2,
+  "seed": 19071,
+  "junctions": [
+    {
+      "id": "heartroot-approach",
+      "kind": "merge",
+      "points": [
+        [
+          6,
+          1
+        ],
+        [
+          10,
+          1.2
+        ],
+        [
+          13,
+          2.3
+        ],
+        [
+          16,
+          3
+        ],
+        [
+          19,
+          3
+        ]
+      ],
+      "width": 3,
+      "marker": "runic-waystone"
+    }
+  ],
+  "river": {
+    "id": "eastward-river",
+    "width": 4.8,
+    "flowSpeed": 0.18,
+    "points": [
+      [
+        16.4,
+        -18
+      ],
+      [
+        17.8,
+        -12
+      ],
+      [
+        15.5,
+        -6
+      ],
+      [
+        17,
+        0
+      ],
+      [
+        15.7,
+        5
+      ],
+      [
+        17.6,
+        12
+      ],
+      [
+        16.5,
+        18
+      ]
+    ],
+    "bridges": [
+      {
+        "id": "heartroot-crossing",
+        "route": "north-route",
+        "position": [
+          16.4,
+          2.5
+        ],
+        "width": 4
+      }
+    ]
+  },
+  "spawnPortal": {
+    "id": "west-rift",
+    "position": [
+      -20.2,
+      0,
+      -1.5
+    ],
+    "rotation": 1.5707963267948966,
+    "width": 7.2,
+    "height": 6.8
+  }
 }

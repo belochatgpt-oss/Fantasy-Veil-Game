@@ -264,9 +264,9 @@ function drawDecor(ctx,map,frame,rng,px,pz,scale,paths){
   for(let i=0;i<count;i++){
    const t=(i+.5)/count;
    let x,z;
-   if(side===0){x=-zone.x-frame.marginX+(zone.x*2+frame.marginX*2)*t;z=-zone.z*.5-frame.marginZ*.62}
+   if(side===0){x=-zone.x-frame.marginX+(zone.x*2+frame.marginX*2)*t;z=-zone.z-frame.marginZ*.62}
    else if(side===1){x=zone.x*.5+frame.marginX*.55;z=-zone.z+zone.z*2*t}
-   else if(side===2){x=zone.x+frame.marginX-(zone.x*2+frame.marginX*2)*t;z=zone.z*.5+frame.marginZ*.62}
+   else if(side===2){x=zone.x+frame.marginX-(zone.x*2+frame.marginX*2)*t;z=zone.z+frame.marginZ*.62}
    else{x=-zone.x*.5-frame.marginX*.55;z=zone.z-zone.z*2*t}
    drawTree(ctx,px(x),pz(z),scale*(1.0+rng()*.5),map.chapter*15000+side*1000+i,scale);
   }

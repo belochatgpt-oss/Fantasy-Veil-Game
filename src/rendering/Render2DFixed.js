@@ -322,11 +322,11 @@ export class Render2DFixed extends RenderBackend{
   const start=performance.now();this.spriteCount=0;this.visibleEntityCount=0;this.culledEntityCount=0;this.rendererEntityCount=0;this.duplicateIdCount=0;this.canvasOps=0;this.textureUploadsThisFrame=0;
   const ctx=this.ctx;ctx.setTransform(this.dpr,0,0,this.dpr,0,0);this.drawBackground(time);
   if(this.image){ctx.drawImage(this.image,this.mapRect.x,this.mapRect.y,this.mapRect.width,this.mapRect.height);this.canvasOps++}
-  const session=this.session;
-  if(session){
+  const battle=this.session;
+  if(battle){
    this.drawList.length=0;this.seenEntityIds.clear();this.renderedEntityIds.clear();
-   for(let i=0;i<session.towers.length;i++){const tower=session.towers[i];tower._fvSortY=tower.position.z;this.drawList.push(tower)}
-   for(let i=0;i<session.enemies.length;i++){const enemy=session.enemies[i];enemy._fvSortY=enemy.position.z;this.drawList.push(enemy)}
+   for(let i=0;i<battle.towers.length;i++){const tower=battle.towers[i];tower._fvSortY=tower.position.z;this.drawList.push(tower)}
+   for(let i=0;i<battle.enemies.length;i++){const enemy=battle.enemies[i];enemy._fvSortY=enemy.position.z;this.drawList.push(enemy)}
    this.rendererEntityCount=this.drawList.length;
    for(let i=0;i<this.drawList.length;i++){
     const item=this.drawList[i],id=String(item.id??item.model?.uuid??'unknown');
@@ -338,14 +338,14 @@ export class Render2DFixed extends RenderBackend{
     else if(item.position&&item.def)this.drawEnemy(item,time);
     if(this.visibleEntityCount>before)this.renderedEntityIds.add(id);
    }
-   for(let i=0;i<session.projectiles.length;i++)this.drawProjectile(session.projectiles[i]);
+   for(let i=0;i<battle.projectiles.length;i++)this.drawProjectile(battle.projectiles[i]);
    this.drawEffects();this.drawDamageText();
   }
   this.drawAmbientLife(time);
   const frameMs=this.lastTime?time-this.lastTime:delta*1000;this.lastTime=time;
   this.frameMs=this.frameMs*.82+frameMs*.18;this.frames++;this.frameClock+=frameMs/1000;this.renderedFrames++;
   if(this.frameClock>=1){this.fps=this.frames/this.frameClock;this.frames=0;this.frameClock=0}
-  const entityCount=session?session.towers.length+session.enemies.length:0;
+  const entityCount=battle?battle.towers.length+battle.enemies.length:0;
   const poolStats=this.poolStats(session);
   this.doctor.record({simulatedEntities:entityCount,rendererEntities:this.rendererEntityCount,visibleSprites:this.visibleEntityCount,
    culledEntities:this.culledEntityCount,duplicateIds:this.duplicateIdCount,atlasPages:this.spriteAtlas.ready?this.spriteAtlas.pageCount:0,

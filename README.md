@@ -1,6 +1,6 @@
 # Fantasy Veil — The Game
 
-**Version 0.60 — Dual Camera & World-Shell Update**
+**Version 0.70 — Map Art, Stability & Render Doctor Update**
 
 A mobile-first fantasy tower-defense game set in a living enchanted grove. The Heartroot, Essence, Guardian Wards, and Expedition systems remain part of one shared simulation, now presented through two switchable rendering modes.
 
@@ -17,6 +17,18 @@ Open in Chrome on Android and choose **Begin Expedition**. Landscape orientation
 **2D Fixed Camera** is a dedicated Canvas2D view. The complete map fits into a fixed, non-panning layout. Static terrain, routes, forest detail, sockets and landmark artwork are baked into one map image and stored in IndexedDB. Enemy/Ward art is packed into a MaxRects sprite atlas and rendered from shared atlas frames. Both modes use the same BattleSession, wave director, cooldowns, targeting, health, Essence and abilities.
 
 Switch modes from **Settings → Camera Mode**, or use the **2.5D / 2D** quick button in the battle HUD. The choice is saved in the profile and localStorage. Switching does not restart an Expedition.
+
+## Version 0.70 highlights
+
+- Fixed the root cause of 2D entity flicker: the active sprite atlas is retained until a replacement atlas and map image are ready, and mode switching waits for complete renderer readiness.
+- Rebuilt the fixed-camera map from map-data splines and world coordinates, with matched viewport aspect, broad readable paths, grass texture passes, water, forest props, build stones and Heartroot landmark.
+- Added a path-pixel and empty-region self-test before a map bake becomes active.
+- Added atomic MaxRects atlas replacement, missing-frame magenta diagnostics, version/aspect/device-tier bake keys, IndexedDB caching and generation-token protection.
+- Added Render Doctor, per-frame entity/pool accounting, map PNG export, side-by-side map preview, and Crisp/Balanced/Fast 2D quality.
+- Repaired 2.5D terrain height, road elevation/width, tree canopies, map-driven curved water and enemy PBR palettes.
+- Kept the shared simulation, camera toggle, mathematical camera limits, and active/inactive renderer architecture.
+
+[Read the verified root-cause report and test boundaries](BUGFIX_REPORT_0_70.md).
 
 ## Version 0.60 highlights
 

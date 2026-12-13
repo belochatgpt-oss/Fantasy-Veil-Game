@@ -67,8 +67,8 @@ export class Renderer3D{
   this.gameStats.enemies=session?.enemies.length||0;this.gameStats.towers=session?.towers.length||0;
   this.gameStats.projectiles=session?.projectiles.length||0;this.gameStats.effects=session?.effects.length||0;
  }
- setMapBounds(width,depth,camera={}){
-  this.cameraController.setMapBounds(width,depth,camera);
+ setMapBounds(width,depth,camera={},margin=34){
+  this.cameraController.setMapBounds(width,depth,camera,margin);
  }
  applyQuality(name){
   const presets=this.qualities||{

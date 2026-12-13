@@ -1,18 +1,17 @@
 const DB_NAME='fantasy-veil-map-bakes';
 const STORE='bakes';
-const MAP_BAKE_VERSION=3;
+export const MAP_BAKE_VERSION=4;
 
 function hashText(value){
  let hash=2166136261;
  for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619)}
  return (hash>>>0).toString(16);
 }
-
 export class MapBakeCache{
- constructor(){this.dbPromise=null}
- keyFor(map,margin=8,bakeVersion=MAP_BAKE_VERSION){
-  const stable={version:bakeVersion,id:map.id,chapter:map.chapter,size:map.size,paths:map.paths,
-   slots:map.buildSlots,decor:map.decor,terrain:map.terrain,lighting:map.lighting,spawn:map.spawn,exit:map.exit,margin};
+ constructor(){this.dbPromise=null;this.pending=new Map();this.reads=0;this.writes=0;this.hits=0;this.misses=0}
+ keyFor(map,margin=8,bakeVersion=MAP_BAKE_VERSION,resolution=4096,aspect=1.78,deviceTier='high'){
+  const stable={version:bakeVersion,id:map.id,chapter:map.chapter,size:map.size,paths:map.paths,slots:map.buildSlots,
+   decor:map.decor,terrain:map.terrain,lighting:map.lighting,spawn:map.spawn,exit:map.exit,margin,resolution,aspect:Number(aspect.toFixed(3)),deviceTier};
   return 'map-bake-v'+bakeVersion+'-'+map.id+'-'+hashText(JSON.stringify(stable));
  }
  open(){
@@ -20,38 +19,48 @@ export class MapBakeCache{
   if(!this.dbPromise)this.dbPromise=new Promise(resolve=>{
    const request=indexedDB.open(DB_NAME,1);
    request.onupgradeneeded=()=>{if(!request.result.objectStoreNames.contains(STORE))request.result.createObjectStore(STORE)};
-   request.onsuccess=()=>resolve(request.result);
-   request.onerror=()=>resolve(null);
+   request.onsuccess=()=>resolve(request.result);request.onerror=()=>resolve(null);
   });
   return this.dbPromise;
  }
  async read(key){
+  this.reads++;
   const db=await this.open();if(!db)return null;
   const record=await new Promise(resolve=>{
    const request=db.transaction(STORE,'readonly').objectStore(STORE).get(key);
    request.onsuccess=()=>resolve(request.result||null);request.onerror=()=>resolve(null);
   });
   if(!record?.blob||typeof createImageBitmap!=='function')return null;
-  try{return await createImageBitmap(record.blob)}catch{return null}
+  try{return {image:await createImageBitmap(record.blob),metadata:record.metadata||null}}catch{return null}
  }
- async write(key,canvas,bakeVersion=MAP_BAKE_VERSION){
+ async write(key,canvas,bakeVersion=MAP_BAKE_VERSION,metadata=null){
   const db=await this.open();if(!db||!canvas.toBlob)return false;
   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.94));
   if(!blob)return false;
-  return new Promise(resolve=>{
-   const request=db.transaction(STORE,'readwrite').objectStore(STORE).put({blob,createdAt:Date.now(),version:bakeVersion},key);
+  const ok=await new Promise(resolve=>{
+   const request=db.transaction(STORE,'readwrite').objectStore(STORE).put({blob,createdAt:Date.now(),version:bakeVersion,metadata},key);
    request.onsuccess=()=>resolve(true);request.onerror=()=>resolve(false);
   });
+  if(ok)this.writes++;return ok;
  }
- async getOrCreate(map,margin,bake,bakeVersion=MAP_BAKE_VERSION){
-  const key=this.keyFor(map,margin,bakeVersion),cached=await this.read(key);
-  if(cached)return {image:cached,key,cached:true};
-  const canvas=await bake();
-  await this.write(key,canvas,bakeVersion);
-  if(typeof createImageBitmap==='function'){
-   try{return {image:await createImageBitmap(canvas),key,cached:false}}catch{}
-  }
-  return {image:canvas,key,cached:false};
+ async getOrCreate(map,margin,bake,bakeVersion=MAP_BAKE_VERSION,options={}){
+  const key=this.keyFor(map,margin,bakeVersion,options.resolution||4096,options.aspect||16/9,options.deviceTier||'high');
+  if(this.pending.has(key))return this.pending.get(key);
+  const task=(async()=>{
+   const cached=await this.read(key);
+   if(cached){this.hits++;return {image:cached.image,metadata:cached.metadata,key,cached:true}}
+   this.misses++;
+   const generated=await bake();
+   const canvas=generated.canvas||generated;
+   const metadata=generated.canvas?{worldW:generated.worldW,worldD:generated.worldD,ppu:generated.ppu,aspect:generated.frame?.aspect||options.aspect}:null;
+   await this.write(key,canvas,bakeVersion,metadata);
+   if(typeof createImageBitmap==='function'){
+    try{return {image:await createImageBitmap(canvas),metadata,key,cached:false}}catch{}
+   }
+   return {image:canvas,metadata,key,cached:false};
+  })();
+  this.pending.set(key,task);
+  try{return await task}finally{this.pending.delete(key)}
  }
- dispose(){this.dbPromise?.then(db=>db?.close());this.dbPromise=null}
+ dispose(){this.pending.clear();this.dbPromise?.then(db=>db?.close());this.dbPromise=null}
 }

@@ -45,22 +45,32 @@ export class MapBakeCache{
  }
  async getOrCreate(map,margin,bake,bakeVersion=MAP_BAKE_VERSION,options={}){
   const key=this.keyFor(map,margin,bakeVersion,options.resolution||4096,options.aspect||16/9,options.deviceTier||'high');
-  if(this.pending.has(key))return this.pending.get(key);
-  const task=(async()=>{
-   const cached=await this.read(key);
-   if(cached){this.hits++;return {image:cached.image,metadata:cached.metadata,key,cached:true}}
-   this.misses++;
-   const generated=await bake();
-   const canvas=generated.canvas||generated;
-   const metadata=generated.canvas?{worldW:generated.worldW,worldD:generated.worldD,ppu:generated.ppu,aspect:generated.frame?.aspect||options.aspect,frame:generated.frame,paths:generated.paths}:null;
-   await this.write(key,canvas,bakeVersion,metadata);
-   if(typeof createImageBitmap==='function'){
-    try{return {image:await createImageBitmap(canvas),metadata,key,cached:false}}catch{}
-   }
-   return {image:canvas,metadata,key,cached:false};
-  })();
-  this.pending.set(key,task);
-  try{return await task}finally{this.pending.delete(key)}
+  let task=this.pending.get(key);
+  if(!task){
+   task=(async()=>{
+    const cached=await this.read(key);
+    if(cached){this.hits++;return {image:cached.image,metadata:cached.metadata,key,cached:true}}
+    this.misses++;
+    const generated=await bake(),canvas=generated.canvas||generated;
+    const metadata=generated.canvas?{worldW:generated.worldW,worldD:generated.worldD,ppu:generated.ppu,aspect:generated.frame?.aspect||options.aspect,frame:generated.frame,paths:generated.paths}:null;
+    await this.write(key,canvas,bakeVersion,metadata);
+    if(typeof createImageBitmap==='function'){
+     try{return {image:await createImageBitmap(canvas),metadata,key,cached:false}}catch{}
+    }
+    return {image:canvas,metadata,key,cached:false};
+   })();
+   this.pending.set(key,task);
+  }
+  try{
+   const shared=await task;
+   // Each renderer init owns its own ImageBitmap. A stale init can safely
+   // dispose its copy without closing the image used by a newer init.
+   const image=shared.image&&typeof createImageBitmap==='function'
+    ?await createImageBitmap(shared.image):shared.image;
+   return {...shared,image};
+  }finally{
+   if(this.pending.get(key)===task)this.pending.delete(key);
+  }
  }
  dispose(){this.pending.clear();this.dbPromise?.then(db=>db?.close());this.dbPromise=null}
 }

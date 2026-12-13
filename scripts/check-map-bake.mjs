@@ -6,7 +6,7 @@ const json=async path=>JSON.parse(await readFile(path,'utf8'));
 const config=await json('content/config.json');
 const index=await json('content/maps/index.json');
 const aspects=[16/9,19.5/9,21/9,4/3];
-assert(config.cameraModes.bakeVersion>=5,'Map bake version must be incremented for the rebuilt painterly baker');
+assert(config.cameraModes.bakeVersion>=6,'Map bake version must be incremented for the rebuilt painterly baker');
 assert(config.cameraModes.twoDQuality?.Crisp===4096,'Crisp mode must use the maximum configured bake resolution');
 assert(config.cameraModes.twoDQuality?.Balanced===3072,'Balanced mode must use a reduced bake resolution');
 assert(config.cameraModes.twoDQuality?.Fast===2048,'Fast mode must use the smallest bake resolution');
@@ -35,6 +35,8 @@ assert(baker.includes("base=air?scale*.8:scale*3.55"),'Ground path must be mater
 assert(baker.includes("'#d9be86'")&&baker.includes("'#c9a66b'"),'Warm, readable path core colours must be present');
 assert(baker.includes('drawTree(ctx')&&baker.includes("'#a7d67b'"),'Layered canopy tree stamps must be present');
 assert(baker.includes('validateMapBake')&&baker.includes('getImageData'),'The path-pixel self-test must sample generated image pixels');
+assert(baker.includes('searchRadius=Math.max(6,Math.round(ppu*1.3))'),'Path validation must tolerate intentional bridge overlays by searching a small world-space neighbourhood');
+assert(baker.includes('nearestRoadRgb')&&baker.includes('searchRadiusPx'),'Path validation must report the nearest road pixel and search radius for diagnostics');
 assert(baker.indexOf('drawMapFrame(ctx,width,height,ppu)')<baker.indexOf('for(const route of paths)drawPath(ctx,route,px,pz,ppu,rng)'), 'Map vignette/grade must be applied before route painting so it cannot tint the path pixels');
 const cache=await readFile('src/rendering/MapBakeCache.js','utf8');
 assert(cache.includes("canvas.toBlob(resolve,'image/png')"),'Map bake cache must use lossless PNG to preserve validation pixels');

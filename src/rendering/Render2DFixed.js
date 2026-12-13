@@ -115,7 +115,7 @@ export class Render2DFixed extends RenderBackend{
   this.initGeneration=0;this.mapRect={x:0,y:0,width:1,height:1};this.viewWidth=1;this.viewHeight=1;this.dpr=1;this.worldW=1;this.worldD=1;this.ppu=1;
   this.pointerStates=new Map();this.gestureSuppressed=false;
   this.frameMs=16.67;this.fps=60;this.frames=0;this.frameClock=0;this.lastTime=0;
-  this.spriteCount=0;this.visibleEntityCount=0;this.culledEntityCount=0;this.rendererEntityCount=0;this.duplicateIdCount=0;this.canvasOps=0;
+  this.spriteCount=0;this.visibleEntityCount=0;this.culledEntityCount=0;this.rendererEntityCount=0;this.duplicateIdCount=0;this.canvasOps=0;this.lastPoolStats={acquires:0,releases:0};
   this.mapBakeCount=0;this.atlasBakeCount=0;this.bakeAfterReady=0;this.renderedFrames=0;this.textureUploadsThisFrame=0;
   this.drawList=[];this.drawList.sort(this.sortEntities);this.seenEntityIds=new Set();this.renderedEntityIds=new Set();
   this.spriteAtlas=new SpriteAtlas({width:2048,height:2048,padding:5});this.spriteAtlasKey='';this.missingFrames=new Set();
@@ -146,7 +146,7 @@ export class Render2DFixed extends RenderBackend{
   canvas.addEventListener('contextrestored',this.onContextRestored);
  }
  async init(map,world,session){
-  const generation=++this.initGeneration,wasReady=this.ready;
+  const generation=++this.initGeneration,wasReady=this.ready,previousBakeKey=this.bakeKey,previousAtlasKey=this.spriteAtlasKey;
   const aspect=Math.max(.75,this.root.clientWidth/Math.max(1,this.root.clientHeight));
   const margin=this.margin,bakeVersion=this.config.cameraModes?.bakeVersion||MAP_BAKE_VERSION;
   const deviceTier=this.config.performance?.max2dDpr>=2.5?'ultra':this.config.performance?.max2dDpr>=1.75?'high':'balanced';
@@ -171,7 +171,7 @@ export class Render2DFixed extends RenderBackend{
     validation=validateMapBake(regenerated,map);this.pathTest=validation;
     if(!validation.ok)throw new Error('Map bake self-test failed: path pixels are missing along one or more route splines.');
     await this.cache.write(result.key,regenerated.canvas,bakeVersion,{worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect,frame:regenerated.frame,paths:regenerated.paths});
-    regeneratedBake=true;result.image=await createImageBitmap(regenerated.canvas);result.metadata={worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect};
+    regeneratedBake=true;result.image?.close?.();result.image=await createImageBitmap(regenerated.canvas);result.metadata={worldW:regenerated.worldW,worldD:regenerated.worldD,ppu:regenerated.ppu,aspect};
     this.mapBakeCount++;
    }
    if(generation!==this.initGeneration){result.image?.close?.();return false}
@@ -184,7 +184,8 @@ export class Render2DFixed extends RenderBackend{
    if(!result.cached)this.mapBakeCount++;
    if(atlasChanged)this.atlasBakeCount++;
    if(!result.cached&&!regeneratedBake)this.mapBakeCount++;
-   if(wasReady&&((!result.cached)||atlasChanged))this.bakeAfterReady++;
+   if(wasReady&&result.key===previousBakeKey&&!result.cached)this.bakeAfterReady++;
+   if(wasReady&&this.spriteAtlasKey===previousAtlasKey&&atlasChanged)this.bakeAfterReady++;
    this.ready=!!this.image&&this.spriteAtlas.ready;
    this.resize();previous?.close?.();
    this.doctor.record({mapBakes:this.mapBakeCount,atlasBakes:this.atlasBakeCount,bakeAfterReady:this.bakeAfterReady,
@@ -214,7 +215,7 @@ export class Render2DFixed extends RenderBackend{
   this.spriteAtlas=next;this.spriteAtlasKey=key;previous?.dispose();
   return !next.cached;
  }
- syncEntities(session){this.session=session}
+ syncEntities(session){if(this.session!==session)this.lastPoolStats={acquires:0,releases:0};this.session=session}
  resize(){
   const w=Math.max(1,this.root.clientWidth),h=Math.max(1,this.root.clientHeight);this.viewWidth=w;this.viewHeight=h;
   this.dpr=Math.min(window.devicePixelRatio||1,this.config.performance?.max2dDpr||3);
@@ -360,7 +361,9 @@ export class Render2DFixed extends RenderBackend{
   this.frameMs=this.frameMs*.82+frameMs*.18;this.frames++;this.frameClock+=frameMs/1000;this.renderedFrames++;
   if(this.frameClock>=1){this.fps=this.frames/this.frameClock;this.frames=0;this.frameClock=0}
   const entityCount=battle?battle.towers.length+battle.enemies.length:0;
-  const poolStats=this.poolStats(session);
+  const poolTotals=this.poolStats(session);
+  const poolStats={acquires:Math.max(0,poolTotals.acquires-this.lastPoolStats.acquires),releases:Math.max(0,poolTotals.releases-this.lastPoolStats.releases)};
+  this.lastPoolStats=poolTotals;
   this.doctor.record({simulatedEntities:entityCount,rendererEntities:this.rendererEntityCount,visibleSprites:this.visibleEntityCount,
    culledEntities:this.culledEntityCount,duplicateIds:this.duplicateIdCount,atlasPages:this.spriteAtlas.ready?this.spriteAtlas.pageCount:0,
    atlasFrames:this.spriteAtlas.frames.size,textureUploads:this.textureUploadsThisFrame,poolAcquires:poolStats.acquires,poolReleases:poolStats.releases,

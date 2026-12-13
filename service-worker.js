@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fantasy-veil-v070-map-art-doctor';
+const CACHE_NAME = 'fantasy-veil-v071-map-bake-validation-fix';
 const THREE_CACHE = 'fantasy-veil-threejs-0180';
 
 const CORE_ASSETS = [

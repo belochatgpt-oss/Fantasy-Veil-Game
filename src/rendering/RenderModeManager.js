@@ -8,7 +8,7 @@ export class RenderModeManager{
   this.renderer=renderer;this.root=root;this.canvas2d=canvas2d;this.config=config;
   this.free=new Render25D(renderer);this.fixed=new Render2DFixed(root,canvas2d,config);
   this.backends={free25d:this.free,fixed2d:this.fixed};this.mode='free25d';
-  this.map=null;this.world=null;this.session=null;this.profilerVisible=false;this.transitionToken=0;this.switchGeneration=0;
+  this.map=null;this.world=null;this.session=null;this.profilerVisible=false;this.transitionToken=0;this.switchGeneration=0;this.lastDoctorTime=0;this.lastDoctorPool={acquires:0,releases:0};
   this.free.canvas.style.transition='opacity 420ms ease';
   this.fixed.canvas.style.transition='opacity 420ms ease';
   this.free.canvas.style.opacity='1';this.fixed.canvas.style.opacity='0';
@@ -71,7 +71,7 @@ export class RenderModeManager{
   requestAnimationFrame(()=>{if(token!==this.transitionToken)return;incoming.style.opacity='1';outgoing.style.opacity='0'});
   window.setTimeout(()=>{if(token!==this.transitionToken)return;outgoing.style.display='none'},460);
  }
- setRenderDoctorVisible(value){return this.mode==='fixed2d'?this.fixed.setRenderDoctorVisible(value):this.fixed.setRenderDoctorVisible(value)}
+ setRenderDoctorVisible(value){return this.fixed.setRenderDoctorVisible(value)}
  setProfilerVisible(value){
   this.profilerVisible=!!value;
   if(this.mode==='fixed2d'){this.renderer.setProfilerVisible(false);this.fixed.setProfilerVisible(value)}
@@ -81,14 +81,35 @@ export class RenderModeManager{
  syncEntities(session){this.session=session;this.active.syncEntities(session)}
  renderFrame(delta,time,session){
   if(session)this.session=session;
+  const started=performance.now();
   try{
    this.active.renderFrame(delta,time,this.session);
+   if(this.mode==='free25d')this.recordFreeModeDoctor(time,performance.now()-started);
   }catch(error){
    this.fixed.doctor.reportError(error,this.mode+'-render');
    this.fixed.doctor.toggle(true);
    if(this.mode==='fixed2d')this.fixed.renderErrorFrame(error);
    else console.error('[Fantasy Veil] 2.5D frame failed; see Render Doctor.',error);
   }
+ }
+ recordFreeModeDoctor(time,cpuMs){
+  const session=this.session;if(!session)return;
+  const count=session.towers.length+session.enemies.length;
+  let visible=session.towers.length;
+  for(let i=0;i<session.enemies.length;i++)if(session.enemies[i].model?.visible)visible++;
+  const totals=this.fixed.poolStats(session);
+  const pool={acquires:Math.max(0,totals.acquires-this.lastDoctorPool.acquires),releases:Math.max(0,totals.releases-this.lastDoctorPool.releases)};
+  this.lastDoctorPool=totals;
+  const frameMs=this.lastDoctorTime?time-this.lastDoctorTime:cpuMs;this.lastDoctorTime=time;
+  const stats=this.renderer.stats||{};
+  this.fixed.doctor.record({
+   presentation:'2.5D FREE',simulatedEntities:count,rendererEntities:count,
+   visibleSprites:visible,culledEntities:count-visible,duplicateIds:0,
+   atlasPages:0,atlasFrames:0,textureUploads:null,
+   poolAcquires:pool.acquires,poolReleases:pool.releases,
+   mapBakes:this.fixed.mapBakeCount,atlasBakes:this.fixed.atlasBakeCount,bakeAfterReady:this.fixed.bakeAfterReady,
+   fps:this.renderer.fps||0,frameMs,drawCalls:stats.calls??null,triangles:stats.triangles??null,renderCpuMs:cpuMs
+  });
  }
  screenToWorld(clientX,clientY){return this.active.screenToWorld(clientX,clientY)}
  worldToScreen(x,z,out){return this.active.worldToScreen(x,z,out)}

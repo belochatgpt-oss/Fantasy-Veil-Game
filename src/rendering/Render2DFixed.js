@@ -147,6 +147,7 @@ export class Render2DFixed extends RenderBackend{
  }
  async init(map,world,session){
   const generation=++this.initGeneration,wasReady=this.ready,previousBakeKey=this.bakeKey,previousAtlasKey=this.spriteAtlasKey;
+  if(this.session!==session)this.lastPoolStats={acquires:0,releases:0};
   const aspect=Math.max(.75,this.root.clientWidth/Math.max(1,this.root.clientHeight));
   const margin=this.margin,bakeVersion=this.config.cameraModes?.bakeVersion||MAP_BAKE_VERSION;
   const deviceTier=this.config.performance?.max2dDpr>=2.5?'ultra':this.config.performance?.max2dDpr>=1.75?'high':'balanced';

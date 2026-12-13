@@ -2,7 +2,7 @@
 export class RenderDoctor{
  constructor(root){
   this.root=root;this.errors=[];this.warningKeys=new Map();this.visible=false;this.lastUiUpdate=0;
-  this.metrics={frame:0,simulatedEntities:0,rendererEntities:0,visibleSprites:0,culledEntities:0,
+  this.metrics={presentation:'2D FIXED',frame:0,simulatedEntities:0,rendererEntities:0,visibleSprites:0,culledEntities:0,
    atlasPages:0,atlasFrames:0,textureUploads:0,poolAcquires:0,poolReleases:0,mapBakes:0,atlasBakes:0,
    bakeAfterReady:0,duplicateIds:0,errors:0,fps:0,frameMs:0};
   this.panel=document.createElement('pre');this.panel.id='fantasy-render-doctor';this.panel.hidden=true;

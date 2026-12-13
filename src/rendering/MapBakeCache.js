@@ -1,6 +1,6 @@
 const DB_NAME='fantasy-veil-map-bakes';
 const STORE='bakes';
-export const MAP_BAKE_VERSION=5;
+export const MAP_BAKE_VERSION=6;
 
 function hashText(value){
  let hash=2166136261;

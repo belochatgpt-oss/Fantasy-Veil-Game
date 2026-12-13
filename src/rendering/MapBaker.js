@@ -183,24 +183,36 @@ function drawWaterEdge(ctx,edge,map,px,pz,scale,rng){
   const p=samples[i],x=px(p[0])+(rng()-.5)*reach,y=pz(p[1])+(rng()-.5)*reach*.6;
   ctx.fillStyle='#d0e7c5aa';ctx.globalAlpha=.3+rng()*.35;ctx.beginPath();ctx.ellipse(x,y,scale*(.24+rng()*.28),scale*.035,.15,0,Math.PI*2);ctx.fill();
  }
- ctx.restore();
+ ctx.restore();return samples;
 }
-function drawBridge(ctx,route,worldToCanvas,scale){
- const points=route.samples;
- for(let i=3;i<points.length-3;i++){
-  const a=points[i],b=points[i+1];
-  if(Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])<.08)continue;
-  const midpoint=points[Math.floor(points.length*.91)];
-  if(Math.abs(midpoint[0])<1)continue;
-  const p=worldToCanvas(midpoint[0],midpoint[1]),next=worldToCanvas(points[Math.min(points.length-1,Math.floor(points.length*.92))][0],points[Math.min(points.length-1,Math.floor(points.length*.92))][1]);
-  const angle=Math.atan2(next.y-p.y,next.x-p.x);
-  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(angle);
-  ctx.fillStyle='#483b2b';ctx.fillRect(-scale*.85,-scale*.85,scale*1.7,scale*1.7);
-  ctx.fillStyle='#a78353';ctx.fillRect(-scale*.78,-scale*.66,scale*1.56,scale*1.32);
-  for(let plank=-2;plank<=2;plank++){ctx.fillStyle=plank%2?'#d2b27a':'#b9915e';ctx.fillRect(-scale*.72,plank*scale*.24-scale*.09,scale*1.44,scale*.16)}
-  ctx.strokeStyle='#59432c';ctx.lineWidth=scale*.08;ctx.strokeRect(-scale*.78,-scale*.66,scale*1.56,scale*1.32);
-  ctx.restore();break;
+function drawBridge(ctx,route,waterSamples,worldToCanvas,scale){
+ let best=Infinity,routePoint=null,waterPoint=null,routeIndex=0;
+ for(let i=2;i<route.samples.length-2;i+=2){
+  const a=route.samples[i];
+  for(let j=2;j<waterSamples.length-2;j+=2){
+   const b=waterSamples[j],distance=Math.hypot(a[0]-b[0],a[1]-b[1]);
+   if(distance<best){best=distance;routePoint=a;waterPoint=b;routeIndex=i}
+  }
  }
+ // A bridge is only painted when this route actually crosses the water corridor.
+ if(best>3.15||!routePoint||!waterPoint)return null;
+ const midpoint=[(routePoint[0]+waterPoint[0])*.5,(routePoint[1]+waterPoint[1])*.5];
+ const before=route.samples[Math.max(0,routeIndex-2)],after=route.samples[Math.min(route.samples.length-1,routeIndex+2)];
+ const angle=Math.atan2(after[1]-before[1],after[0]-before[0])+Math.PI*.5;
+ const p=worldToCanvas(midpoint[0],midpoint[1]),length=scale*2.9,width=scale*2.25;
+ ctx.save();ctx.translate(p.x,p.y);ctx.rotate(angle);
+ ctx.fillStyle='#102b2599';ctx.beginPath();ctx.ellipse(0,scale*.16,length*.58,width*.62,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#59432d';ctx.strokeStyle='#302c22';ctx.lineWidth=scale*.09;
+ ctx.beginPath();ctx.roundRect(-length*.5,-width*.5,length,width,scale*.15);ctx.fill();ctx.stroke();
+ const wood=ctx.createLinearGradient(0,-width*.5,0,width*.5);wood.addColorStop(0,'#e0c28a');wood.addColorStop(.5,'#b38a55');wood.addColorStop(1,'#805b3d');
+ ctx.fillStyle=wood;ctx.fillRect(-length*.46,-width*.42,length*.92,width*.84);
+ for(let i=-3;i<=3;i++){
+  const x=i*length*.12;ctx.fillStyle=i%2?'#c7a36c':'#d8b77d';ctx.fillRect(x-scale*.045,-width*.39,scale*.09,width*.78);
+  ctx.strokeStyle='#6b5035';ctx.lineWidth=scale*.025;ctx.beginPath();ctx.moveTo(x,-width*.35);ctx.lineTo(x,width*.35);ctx.stroke();
+ }
+ ctx.strokeStyle='#7d613e';ctx.lineWidth=scale*.11;ctx.beginPath();ctx.moveTo(-length*.48,-width*.5);ctx.lineTo(length*.48,-width*.5);ctx.moveTo(-length*.48,width*.5);ctx.lineTo(length*.48,width*.5);ctx.stroke();
+ for(const x of [-length*.43,length*.43])for(const y of [-width*.48,width*.48]){ctx.fillStyle='#f0d69b';ctx.beginPath();ctx.arc(x,y,scale*.06,0,Math.PI*2);ctx.fill()}
+ ctx.restore();return midpoint;
 }
 function drawSlot(ctx,slot,px,pz,scale){
  const x=px(slot.position[0]),y=pz(slot.position[2]),r=scale*.72;
@@ -355,9 +367,15 @@ export function bakeMap(map,{margin=8,aspect=16/9,maxDimension=4096,qualityScale
  drawGrass(ctx,width,height,px,pz,frame,rng,ppu);
  const paths=map.paths.map(route=>({...route,samples:sampleSpline(route.points,180)}));
  // Water is laid under routes, with foam and shallow banks.
- for(const edge of map.terrain?.waterEdges||[])drawWaterEdge(ctx,edge,map,px,pz,ppu,rng);
+ const waterPaths=(map.terrain?.waterEdges||[]).map(edge=>drawWaterEdge(ctx,edge,map,px,pz,ppu,rng)).filter(Boolean);
  for(const route of paths)drawPath(ctx,route,px,pz,ppu,rng);
- for(const route of paths)if(route.lane==='ground'&&(map.decor?.bridgeCount||0)>0)drawBridge(ctx,route,worldToCanvas,ppu);
+ const bridgePositions=[];
+ for(const route of paths)if(route.lane==='ground'&&(map.decor?.bridgeCount||0)>0){
+  for(const water of waterPaths){
+   const bridge=drawBridge(ctx,route,water,worldToCanvas,ppu);
+   if(bridge){const duplicate=bridgePositions.some(p=>Math.hypot(p[0]-bridge[0],p[1]-bridge[1])<1.6);if(!duplicate)bridgePositions.push(bridge)}
+  }
+ }
  drawDecor(ctx,map,frame,rng,px,pz,ppu,paths);
  for(const slot of map.buildSlots)drawSlot(ctx,slot,px,pz,ppu);
  // Heartroot is a readable landmark, not a flat dot.

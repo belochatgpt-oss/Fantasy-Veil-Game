@@ -8,7 +8,7 @@ export class RenderModeManager{
  constructor(renderer,root,canvas2d,config){
   this.renderer=renderer;this.root=root;this.canvas2d=canvas2d;this.config=config;
   this.free=new Render25D(renderer);this.fixed=new Render2DFixed(root,canvas2d,config);
-  this.flickerDetector=new FlickerDetector(root,{enabled:new URLSearchParams(location.search).has('flicker')});
+  this.flickerDetector=new FlickerDetector(root,{enabled:false});
   this.fixed.flickerDetector=this.flickerDetector;this.renderer.flickerDetector=this.flickerDetector;
   this.backends={free25d:this.free,fixed2d:this.fixed};this.mode='free25d';
   this.map=null;this.world=null;this.session=null;this.profilerVisible=false;this.transitionToken=0;this.switchGeneration=0;this.lastDoctorTime=0;this.lastDoctorPool={acquires:0,releases:0};

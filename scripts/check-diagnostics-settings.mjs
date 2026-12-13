@@ -3,16 +3,21 @@ import {strict as assert} from 'node:assert';
 import {FlickerDetector} from '../src/rendering/FlickerDetector.js';
 
 const read=path=>readFile(new URL(path,import.meta.url),'utf8');
-const [manager,app,ui,progression,index]=await Promise.all([
+const [manager,app,ui,progression,index,renderer]=await Promise.all([
  read('../src/rendering/RenderModeManager.js'),
  read('../src/app/GameApp.js'),
  read('../src/ui/UIController.js'),
  read('../src/systems/ProgressionSystem.js'),
- read('../index.html')
+ read('../index.html'),
+ read('../src/rendering/Renderer3D.js')
 ]);
 
 assert(manager.includes("new FlickerDetector(root,{enabled:false})"),
  'Flicker Detector must always start disabled; URL flags must not enable it');
+assert(!manager.includes('this.fixed.doctor.toggle(true)'),
+ 'Render errors must be recorded without forcing the Render Doctor overlay on');
+assert(!renderer.includes('this.profilerPanel.hidden=false'),
+ 'WebGL context loss must not force the performance overlay on');
 assert(!manager.includes("new URLSearchParams(location.search).has('flicker')"),
  'The ?flicker URL query must not enable diagnostics');
 assert(app.includes("setFlickerDetectorVisible(this.profile.settings.flickerDetector===true)"),

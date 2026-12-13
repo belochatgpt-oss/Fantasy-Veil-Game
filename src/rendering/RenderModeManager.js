@@ -1,5 +1,6 @@
 import {Render25D} from './Render25D.js';
 import {Render2DFixed} from './Render2DFixed.js';
+import {FlickerDetector} from './FlickerDetector.js';
 
 const MODES=['free25d','fixed2d'];
 
@@ -7,6 +8,8 @@ export class RenderModeManager{
  constructor(renderer,root,canvas2d,config){
   this.renderer=renderer;this.root=root;this.canvas2d=canvas2d;this.config=config;
   this.free=new Render25D(renderer);this.fixed=new Render2DFixed(root,canvas2d,config);
+  this.flickerDetector=new FlickerDetector(root,{enabled:new URLSearchParams(location.search).has('flicker')});
+  this.fixed.flickerDetector=this.flickerDetector;this.renderer.flickerDetector=this.flickerDetector;
   this.backends={free25d:this.free,fixed2d:this.fixed};this.mode='free25d';
   this.map=null;this.world=null;this.session=null;this.profilerVisible=false;this.transitionToken=0;this.switchGeneration=0;this.lastDoctorTime=0;this.lastDoctorPool={acquires:0,releases:0};
   this.free.canvas.style.transition='opacity 420ms ease';
@@ -65,11 +68,13 @@ export class RenderModeManager{
   const outgoing=mode==='fixed2d'?this.free.canvas:this.fixed.canvas;
   const incoming=mode==='fixed2d'?this.fixed.canvas:this.free.canvas;
   const token=++this.transitionToken;
+  this.flickerDetector?.recordEvent('mode-switch',{from:outgoing===this.free.canvas?'2.5D FREE':'2D FIXED',to:mode,animate});
   incoming.style.display='block';incoming.style.pointerEvents='auto';outgoing.style.pointerEvents='none';
   if(!animate){incoming.style.opacity='1';outgoing.style.opacity='0';return}
   incoming.style.opacity='0';incoming.getBoundingClientRect();
   requestAnimationFrame(()=>{if(token!==this.transitionToken)return;incoming.style.opacity='1';outgoing.style.opacity='0'});
-  window.setTimeout(()=>{if(token!==this.transitionToken)return;outgoing.style.display='none'},460);
+  const hideOutgoing=()=>{if(token!==this.transitionToken)return;outgoing.style.display='none';this.flickerDetector?.recordEvent('mode-transition-finished',{mode})};
+  if(this.flickerDetector)this.flickerDetector.scheduleTimeout(hideOutgoing,460,'mode-transition-hide');else window.setTimeout(hideOutgoing,460);
  }
  setRenderDoctorVisible(value){return this.fixed.setRenderDoctorVisible(value)}
  setProfilerVisible(value){
@@ -84,8 +89,9 @@ export class RenderModeManager{
   const started=performance.now();
   try{
    this.active.renderFrame(delta,time,this.session);
-   if(this.mode==='free25d')this.recordFreeModeDoctor(time,performance.now()-started);
+   if(this.mode==='free25d'){this.recordFreeModeDoctor(time,performance.now()-started);this.recordFreeModeFlicker(time)}
   }catch(error){
+   this.flickerDetector?.recordEvent('render-error',{mode:this.mode,message:String(error?.message||error)});
    this.fixed.doctor.reportError(error,this.mode+'-render');
    this.fixed.doctor.toggle(true);
    if(this.mode==='fixed2d')this.fixed.renderErrorFrame(error);
@@ -111,8 +117,27 @@ export class RenderModeManager{
    fps:this.renderer.fps||0,frameMs,drawCalls:stats.calls??null,triangles:stats.triangles??null,renderCpuMs:cpuMs
   });
  }
+ recordFreeModeFlicker(time){
+  const detector=this.flickerDetector,session=this.session;
+  if(!detector?.enabled||!session)return;
+  const entities=new Set(),drawn=new Set(),culled=new Set(),hidden=new Set();
+  const rect=this.free.canvas.getBoundingClientRect(),pad=50;
+  const add=(entity,isEnemy)=>{
+   const id=String(entity.id??entity.model?.uuid??'unknown');entities.add(id);
+   if(isEnemy&&entity.def.behaviors?.includes('stealth')&&!session.isRevealed(entity)){hidden.add(id);return}
+   const point=this.free.worldToScreen(entity.position.x,entity.position.z,{x:0,y:0}),x=point.x-rect.left,y=point.y-rect.top;
+   if(x< -pad||x>rect.width+pad||y< -pad||y>rect.height+pad){culled.add(id);return}
+   if(entity.model?.visible!==false)drawn.add(id);else hidden.add(id);
+  };
+  for(let i=0;i<session.towers.length;i++)add(session.towers[i],false);
+  for(let i=0;i<session.enemies.length;i++)add(session.enemies[i],true);
+  detector.recordFrame({mode:'2.5D FREE · projected visibility proxy',time,entityIds:entities,drawnIds:drawn,culledIds:culled,hiddenIds:hidden,
+   simEntityCount:entities.size,rendererEntityCount:entities.size,textureUploads:null});
+ }
+ setFlickerDetectorVisible(value){return this.flickerDetector.toggle(value)}
+ printFlickerReport(){return this.flickerDetector.printReport()}
  screenToWorld(clientX,clientY){return this.active.screenToWorld(clientX,clientY)}
  worldToScreen(x,z,out){return this.active.worldToScreen(x,z,out)}
  recenter(){this.active.recenter()}
- dispose(){this.switchGeneration++;this.fixed.dispose();this.free.dispose();this.renderer.dispose()}
+ dispose(){this.switchGeneration++;this.flickerDetector?.dispose();this.fixed.dispose();this.free.dispose();this.renderer.dispose()}
 }

@@ -44,7 +44,7 @@ assert(fixed.includes('ctx.drawImage(this.image'), 'Static map must be one cache
 assert(fixed.includes('new SpriteAtlas') && fixed.includes('buildCached') && fixed.includes('spriteAtlas.frames.get'), 'Dynamic unit art must be packed into a reusable sprite atlas');
 assert(fixed.includes('await this.ensureSpriteAtlas(session,generation)'), 'The active 2D map must not become ready until its atlas is ready');
 assert(fixed.includes('this.ready=!!this.image&&this.spriteAtlas.ready'), 'The fixed renderer readiness flag must include map and atlas');
-assert(fixed.includes('Missing atlas frame: '+"'+key+'"), 'Missing sprite frames must produce a visible diagnostic instead of disappearing');
+assert(fixed.includes("Missing atlas frame: '+key"), 'Missing sprite frames must produce a visible diagnostic instead of disappearing');
 assert(fixed.includes('validateMapBake') && fixed.includes('this.pathTest=validation'), 'The generated map must validate path pixels before becoming active');
 assert(fixed.includes('const next=new SpriteAtlas') && fixed.includes('await next.buildCached') && fixed.includes('this.spriteAtlas=next'), 'Sprite atlas replacement must be atomic');
 assert(fixed.includes('if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth'), 'Resize must not clear the same canvas buffer repeatedly');

@@ -109,7 +109,7 @@ export class UIController{
   try{const ctx=c3d.getContext('2d');ctx.drawImage(this.app.renderer.canvas,0,0,c3d.width,c3d.height)}
   catch{const ctx=c3d.getContext('2d');ctx.fillStyle='#f2d99a';ctx.font='16px system-ui';ctx.fillText('2.5D preview unavailable',22,40)}
   const note=document.createElement('p');note.textContent='The preview captures the current 2.5D camera and the fixed-mode map bake. It does not change the active camera or pause the Expedition.';note.style.cssText='margin:12px 0 0;color:#a9bbaa;font:11px/1.5 system-ui';
-  grid.style.cssText+='@media(max-width:700px){grid-template-columns:1fr}';
+  if(innerWidth<700)grid.style.gridTemplateColumns='1fr';
   card.append(grid,note);overlay.appendChild(card);overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.remove()});
   document.body.appendChild(overlay);
  }

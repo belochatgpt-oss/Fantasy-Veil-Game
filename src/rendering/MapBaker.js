@@ -388,18 +388,30 @@ export function bakeMap(map,{margin=8,aspect=16/9,maxDimension=4096,qualityScale
  return {canvas,worldW:frame.worldW,worldD:frame.worldD,frame,ppu,paths:paths.map(path=>({id:path.id,lane:path.lane,samples:path.samples})),worldToCanvas};
 }
 export function validateMapBake(bake,map){
- const ctx=bake.canvas.getContext('2d',{willReadFrequently:true}),failures=[],samples=[];
+ const ctx=bake.canvas.getContext('2d',{willReadFrequently:true});
+ const image=ctx.getImageData(0,0,bake.canvas.width,bake.canvas.height),pixels=image.data;
+ const failures=[],samples=[],emptyRegions=[];
+ const width=bake.canvas.width,height=bake.canvas.height;
+ // Sample each ground spline every fifth cached path point, including both ends.
  for(const route of bake.paths){
   if(route.lane!=='ground')continue;
-  const count=Math.max(5,Math.floor(route.samples.length/20));
-  for(let i=1;i<count-1;i++){
-   const index=Math.floor(i/(count-1)*(route.samples.length-1)),p=route.samples[index],point=bake.worldToCanvas(p[0],p[1]);
-   const x=clamp(Math.round(point.x),0,bake.canvas.width-1),y=clamp(Math.round(point.y),0,bake.canvas.height-1);
-   const data=ctx.getImageData(x,y,1,1).data;
-   const isRoad=data[0]>145&&data[0]>data[1]*1.02&&data[1]>data[2]*1.28;
-   samples.push({path:route.id,x,y,rgb:[data[0],data[1],data[2]],isRoad});
-   if(!isRoad)failures.push({path:route.id,x,y,rgb:[data[0],data[1],data[2]]});
+  const stride=5;
+  for(let index=0;index<route.samples.length;index+=stride){
+   const point=route.samples[index],pixel=bake.worldToCanvas(point[0],point[1]);
+   const x=clamp(Math.round(pixel.x),0,width-1),y=clamp(Math.round(pixel.y),0,height-1),offset=(y*width+x)*4;
+   const rgb=[pixels[offset],pixels[offset+1],pixels[offset+2]];
+   const isRoad=rgb[0]>145&&rgb[0]>rgb[1]*1.02&&rgb[1]>rgb[2]*1.28;
+   samples.push({path:route.id,index,x,y,rgb,isRoad});
+   if(!isRoad)failures.push({path:route.id,index,x,y,rgb});
   }
  }
- return {ok:failures.length===0,failures,samples,dimensions:[bake.canvas.width,bake.canvas.height]};
+ // The background shell must contain painted, opaque ground at every coarse grid cell.
+ const columns=9,rows=7;
+ for(let gy=0;gy<rows;gy++)for(let gx=0;gx<columns;gx++){
+  const x=clamp(Math.floor((gx+.5)/columns*width),0,width-1),y=clamp(Math.floor((gy+.5)/rows*height),0,height-1),offset=(y*width+x)*4;
+  const alpha=pixels[offset+3],brightness=pixels[offset]+pixels[offset+1]+pixels[offset+2];
+  if(alpha<245||brightness<18)emptyRegions.push({x,y,alpha,brightness});
+ }
+ return {ok:failures.length===0&&emptyRegions.length===0,failures,samples,emptyRegions,
+  dimensions:[width,height],pathSamples:samples.length,gridSamples:columns*rows};
 }

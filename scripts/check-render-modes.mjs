@@ -37,7 +37,7 @@ for (const token of ['bakeVersion', 'map.paths', 'map.buildSlots', 'map.decor', 
  assert(cache.includes(token), 'Map bake cache key misses ' + token);
 assert(cache.includes('bakeVersion'), 'Map bake cache key must include its explicit content version');
 }
-assert(fixed.includes('cache.getOrCreate(map,this.margin'), '2D static map must be cached');
+assert(fixed.includes('this.cache.getOrCreate(map,margin') && fixed.includes('MAP_BAKE_VERSION'), '2D static map must be cached with map data and margin');
 assert(fixed.includes('screenToWorld(clientX,clientY)'), '2D backend must expose world picking');
 assert(fixed.includes('Math.min(window.devicePixelRatio||1,this.config.performance?.max2dDpr||3)'), '2D render resolution must respect configurable DPR cap');
 assert(fixed.includes('ctx.drawImage(this.image'), 'Static map must be one cached image draw');

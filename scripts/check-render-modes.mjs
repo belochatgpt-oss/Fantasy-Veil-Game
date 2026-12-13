@@ -30,8 +30,8 @@ assert(manager.includes('requestAnimationFrame') && manager.includes('opacity'),
 assert(manager.includes('this.session?.setRenderMode(mode)'), 'Mode switch must update presentation only on the shared session');
 
 const cache = read('src/rendering/MapBakeCache.js');
-assert(cache.includes('async write(key,canvas,bakeVersion=MAP_BAKE_VERSION)'), 'Map bake cache write must receive bakeVersion in scope');
-assert(cache.includes('await this.write(key,canvas,bakeVersion)'), 'Map bake version must be passed into the IndexedDB write');
+assert(cache.includes('async write(key,canvas,bakeVersion=MAP_BAKE_VERSION,metadata=null)'), 'Map bake cache write must receive bakeVersion in scope');
+assert(cache.includes('await this.write(key,canvas,bakeVersion,metadata)'), 'Map bake version must be passed into the IndexedDB write');
 for (const token of ['bakeVersion', 'map.paths', 'map.buildSlots', 'map.decor', 'map.exit', 'map.lighting', 'IndexedDB']) {
  if (token === 'IndexedDB') continue;
  assert(cache.includes(token), 'Map bake cache key misses ' + token);

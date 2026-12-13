@@ -258,6 +258,72 @@ function drawDecor(ctx,map,frame,rng,px,pz,scale,paths){
   ctx.fillStyle='#2b4938';ctx.fillRect(cx-r*.08,cy-r*.35,r*.16,r*.55);
   ctx.strokeStyle='#d8c583';ctx.lineWidth=scale*.04;ctx.beginPath();ctx.moveTo(cx,cy-r*.25);ctx.lineTo(cx-r*.1,cy);ctx.lineTo(cx,cy+r*.16);ctx.stroke();
  }
+ // Ferns add a fine mid-ground layer while staying clear of routes and sockets.
+ const fernCount=map.decor?.ferns||70;
+ for(let i=0;i<fernCount;i++){
+  const x=(rng()-.5)*zone.x*1.86,z=(rng()-.5)*zone.z*1.84;if(!isClear(x,z,2.0))continue;
+  const cx=px(x),cy=pz(z),r=scale*(.28+rng()*.22),angle=rng()*Math.PI*2;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);
+  ctx.strokeStyle='#235936';ctx.lineWidth=scale*.045;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(r*.12,-r*.65,0,-r*1.18);ctx.stroke();
+  for(let leaf=0;leaf<5;leaf++){
+   const yy=-r*(.2+leaf*.18),side=leaf%2?1:-1;
+   for(const sign of [-1,1]){
+    ctx.fillStyle=leaf%2?'#4e9a54':'#83bc65';ctx.strokeStyle='#285b37';ctx.lineWidth=Math.max(1,scale*.018);
+    ctx.beginPath();ctx.ellipse(sign*r*.2,yy, r*.24,r*.075,sign*.32,0,Math.PI*2);ctx.fill();ctx.stroke();
+   }
+  }
+  ctx.restore();
+ }
+ // Dense low shrubs give the forest understory volume without obscuring combat lanes.
+ const bushCount=Math.max(24,Math.floor(treeCount*.7));
+ for(let i=0;i<bushCount;i++){
+  const x=(rng()-.5)*zone.x*1.9,z=(rng()-.5)*zone.z*1.88;if(!isClear(x,z,2.35))continue;
+  const cx=px(x),cy=pz(z),r=scale*(.24+rng()*.18);
+  ctx.fillStyle='#173e28';ctx.beginPath();ctx.ellipse(cx,cy+r*.28,r*1.22,r*.5,0,0,Math.PI*2);ctx.fill();
+  for(let k=0;k<4;k++){
+   const bx=cx+(k-1.5)*r*.38,by=cy-r*(.15+rng()*.2),br=r*(.48+rng()*.15);
+   const g=ctx.createRadialGradient(bx-br*.3,by-br*.35,1,bx,by,br);
+   g.addColorStop(0,'#a9d77a');g.addColorStop(.48,'#5ba25c');g.addColorStop(1,'#245b35');
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc(bx,by,br,0,Math.PI*2);ctx.fill();
+   ctx.strokeStyle='#204b2e';ctx.lineWidth=Math.max(1,scale*.025);ctx.stroke();
+  }
+ }
+ // Mossy fallen logs with readable cut ends.
+ const logCount=Math.max(8,Math.floor((map.decor?.trees||45)*.14));
+ for(let i=0;i<logCount;i++){
+  const x=(rng()-.5)*zone.x*1.8,z=(rng()-.5)*zone.z*1.8;if(!isClear(x,z,2.5))continue;
+  const cx=px(x),cy=pz(z),len=scale*(.65+rng()*.55),angle=rng()*Math.PI;
+  ctx.save();ctx.translate(cx,cy);ctx.rotate(angle);
+  ctx.fillStyle='#243c2a99';ctx.beginPath();ctx.ellipse(0,scale*.11,len*.66,scale*.2,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#75563a';ctx.strokeStyle='#3e3c2c';ctx.lineWidth=scale*.055;ctx.beginPath();ctx.roundRect(-len*.5,-scale*.13,len,scale*.25,scale*.12);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#c4a078';ctx.beginPath();ctx.ellipse(-len*.5,0,scale*.12,scale*.13,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.fillStyle='#4d8b4d';ctx.beginPath();ctx.ellipse(len*.04,-scale*.13,len*.2,scale*.06,-.1,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+ }
+ // Lanterns: warm glass cores, dark metal collars and a subtle baked light pool.
+ for(let i=0;i<(map.decor?.lanterns||8);i++){
+  const x=(rng()-.5)*zone.x*1.72,z=(rng()-.5)*zone.z*1.72;if(!isClear(x,z,2.2))continue;
+  const cx=px(x),cy=pz(z),r=scale*.48;
+  const glow=ctx.createRadialGradient(cx,cy-r*.25,1,cx,cy-r*.25,r*2.4);
+  glow.addColorStop(0,'#ffe4a477');glow.addColorStop(.42,'#f4c76b25');glow.addColorStop(1,'#f4c76b00');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy-r*.25,r*2.4,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#4b3c2b';ctx.fillRect(cx-scale*.045,cy-r*.1,scale*.09,r*.95);
+  ctx.fillStyle='#b88d4e';ctx.fillRect(cx-r*.28,cy-r*.52,r*.56,r*.18);
+  ctx.fillStyle='#f7dd9d';ctx.fillRect(cx-r*.2,cy-r*.34,r*.4,r*.4);
+  ctx.strokeStyle='#51452f';ctx.lineWidth=scale*.045;ctx.strokeRect(cx-r*.2,cy-r*.34,r*.4,r*.4);
+  ctx.fillStyle='#fff4cb';ctx.beginPath();ctx.arc(cx,cy-r*.15,scale*.07,0,Math.PI*2);ctx.fill();
+ }
+ // Veil runestones: carved basalt pillars with a clear glyph and a modest aura.
+ for(let i=0;i<(map.decor?.runestones||7);i++){
+  const x=(rng()-.5)*zone.x*1.55,z=(rng()-.5)*zone.z*1.55;if(!isClear(x,z,2.7))continue;
+  const cx=px(x),cy=pz(z),r=scale*(.28+rng()*.12);
+  const glow=ctx.createRadialGradient(cx,cy,1,cx,cy,r*2.2);glow.addColorStop(0,'#a8e7ce55');glow.addColorStop(1,'#a8e7ce00');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,r*2.2,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#18372b';ctx.beginPath();ctx.ellipse(cx+r*.1,cy+r*.42,r*.85,r*.28,0,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.moveTo(cx-r*.42,cy+r*.26);ctx.lineTo(cx-r*.32,cy-r*.72);ctx.lineTo(cx,cy-r);ctx.lineTo(cx+r*.34,cy-r*.68);ctx.lineTo(cx+r*.46,cy+r*.26);ctx.closePath();
+  const stone=ctx.createLinearGradient(cx-r,cy-r,cx+r,cy+r);stone.addColorStop(0,'#b5b89b');stone.addColorStop(.45,'#637c72');stone.addColorStop(1,'#263e3a');ctx.fillStyle=stone;ctx.fill();ctx.strokeStyle='#263f35';ctx.lineWidth=scale*.065;ctx.stroke();
+  ctx.strokeStyle='#c9f0d4';ctx.lineWidth=scale*.045;ctx.beginPath();ctx.moveTo(cx,cy-r*.65);ctx.lineTo(cx-r*.16,cy-r*.15);ctx.lineTo(cx,cy+r*.08);ctx.lineTo(cx+r*.16,cy-r*.15);ctx.closePath();ctx.stroke();
+ }
  // Shell trees on the outer ring continue the world beyond the playable meadow.
  for(let side=0;side<4;side++){
   const count=side%2?18:Math.max(20,Math.floor(treeCount*.32));

@@ -30,8 +30,8 @@ export class DioramaWorld{
   // Low-poly forest wall and mountain layers surround the playable zone.
   // The visible ground continues farther than the mathematically legal camera bounds.
   const count=Math.max(48,Math.floor(this.q.shellTreeCount||190));
-  const trunkGeo=new THREE.CylinderGeometry(.13,.25,2.15,7);
-  const crownGeo=new THREE.IcosahedronGeometry(.78,1);
+  const trunkGeo=new THREE.CylinderGeometry(.42,.7,6.6,9,3);
+  const crownGeo=new THREE.IcosahedronGeometry(1.28,2);
   const trunkBatch=new THREE.InstancedMesh(trunkGeo,this.materials.bark,count);
   const crownBatch=new THREE.InstancedMesh(crownGeo,this.materials.canopy,count*4);
   const mountainGeo=new THREE.DodecahedronGeometry(1,1);
@@ -42,20 +42,20 @@ export class DioramaWorld{
   const outerX=this.shellWidth*.5-4,outerZ=this.shellDepth*.5-4;
   let crowns=0;
   for(let i=0;i<count;i++){
-   const side=i%4,u=this.rng.range(-1,1),scale=this.rng.range(1.05,2.15);
+   const side=i%4,u=this.rng.range(-1,1),scale=this.rng.range(.9,1.55);
    let x=0,z=0;
    if(side===0){x=u*outerX;z=this.rng.pick([-1,1])*this.rng.range(innerZ,outerZ)}
    else if(side===1){z=u*outerZ;x=this.rng.pick([-1,1])*this.rng.range(innerX,outerX)}
    else if(side===2){x=this.rng.pick([-1,1])*this.rng.range(innerX,outerX);z=u*innerZ}
    else{z=this.rng.pick([-1,1])*this.rng.range(innerZ,outerZ);x=u*innerX}
    const y=this.heightAt(x,z);
-   dummy.position.set(x,y+scale*.78,z);dummy.rotation.set(0,this.rng.range(0,6),0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunkBatch.setMatrixAt(i,dummy.matrix);
+   dummy.position.set(x,y+scale*3.25,z);dummy.rotation.set(0,this.rng.range(0,6),0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunkBatch.setMatrixAt(i,dummy.matrix);
    color.setHSL(.075+this.rng.range(-.02,.02),.3,.25+this.rng.range(0,.08));trunkBatch.setColorAt(i,color);
    for(let j=0;j<4;j++){
     const angle=j*Math.PI*.5+this.rng.range(-.35,.35),radius=this.rng.range(.2,.55)*scale;
-    dummy.position.set(x+Math.cos(angle)*radius,y+scale*(1.25+this.rng.range(0,.65)),z+Math.sin(angle)*radius);
+    dummy.position.set(x+Math.cos(angle)*radius,y+scale*(4.35+this.rng.range(0,1.55)),z+Math.sin(angle)*radius);
     dummy.rotation.set(this.rng.range(-.18,.18),angle,this.rng.range(-.18,.18));
-    const crownScale=this.rng.range(.72,1.2)*scale;dummy.scale.set(crownScale,crownScale*.9,crownScale);dummy.updateMatrix();crownBatch.setMatrixAt(crowns,dummy.matrix);
+    const crownScale=this.rng.range(.86,1.28)*scale;dummy.scale.set(crownScale,crownScale*.9,crownScale);dummy.updateMatrix();crownBatch.setMatrixAt(crowns,dummy.matrix);
     color.setHSL(.29+this.rng.range(-.025,.025),.36,.23+this.rng.range(0,.13));crownBatch.setColorAt(crowns,color);crowns++;
    }
   }
@@ -128,7 +128,7 @@ export class DioramaWorld{
    const ribbon=new THREE.Mesh(geometry,material);ribbon.name=name;ribbon.receiveShadow=true;ribbon.castShadow=false;ribbon.frustumCulled=false;ribbon.renderOrder=lane==='air'?5:2;this.groups.paths.add(ribbon);
    if(lane==='air'){
     const glow=new THREE.Mesh(new THREE.TubeGeometry(curve,220,.025,5,false),new THREE.MeshBasicMaterial({color:0xd7c8ff,transparent:true,opacity:.8}));
-    glow.position.y=height+.025;glow.renderOrder=6;this.groups.paths.add(glow);
+    glow.position.y=.025;glow.renderOrder=6;this.groups.paths.add(glow);
     for(const t of [.05,.25,.5,.75,.95]){
      const p=curve.getPointAt(t);p.y=this.heightAt(p.x,p.z)+height;
      const marker=mesh(new THREE.OctahedronGeometry(.17,1),new THREE.MeshStandardMaterial({color:0xe3d7ff,emissive:0x8c72e8,emissiveIntensity:1.05}),this.groups.paths,[p.x,p.y,p.z]);
@@ -272,9 +272,9 @@ export class DioramaWorld{
  }
  makeInstancedTrees(count){
   if(!count)return;
-  const trunkGeo=new THREE.CylinderGeometry(.18,.36,2.8,10,2);
-  const branchGeo=new THREE.CylinderGeometry(.065,.16,1.55,8,2);
-  const canopyGeo=new THREE.IcosahedronGeometry(1.02,1);
+  const trunkGeo=new THREE.CylinderGeometry(.36,.62,5.2,12,3);
+  const branchGeo=new THREE.CylinderGeometry(.1,.22,2.15,8,2);
+  const canopyGeo=new THREE.IcosahedronGeometry(1.22,2);
   const trunks=new THREE.InstancedMesh(trunkGeo,this.materials.bark,count);
   const branches=new THREE.InstancedMesh(branchGeo,this.materials.bark,count*3);
   const crowns=new THREE.InstancedMesh(canopyGeo,this.materials.canopy,count*9);
@@ -284,16 +284,16 @@ export class DioramaWorld{
    tries++;
    const x=this.rng.range(-this.map.size.width*.5+1.2,this.map.size.width*.5-1.2),z=this.rng.range(-this.map.size.depth*.5+1.2,this.map.size.depth*.5-1.2);
    if(this.nearAnyPath(x,z,2.2)||this.nearSlot(x,z,1.6))continue;
-   const y=this.heightAt(x,z),scale=this.rng.range(.72,1.42),yaw=this.rng.range(0,Math.PI*2);
-   dummy.position.set(x,y+1.35*scale,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunks.setMatrixAt(trunkIndex++,dummy.matrix);
+   const y=this.heightAt(x,z),scale=this.rng.range(.92,1.4),yaw=this.rng.range(0,Math.PI*2);
+   dummy.position.set(x,y+2.6*scale,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();trunks.setMatrixAt(trunkIndex++,dummy.matrix);
    const trunkColor=new THREE.Color().setHSL(.075+this.rng.range(-.018,.018),.28+this.rng.range(0,.1),.27+this.rng.range(0,.1));trunks.setColorAt(trunkIndex-1,trunkColor);
    for(let b=0;b<3;b++){
     const a=yaw+b*Math.PI*2/3,dir=new THREE.Vector3(Math.cos(a)*.62,.78,Math.sin(a)*.62).normalize();
-    dummy.position.set(x+Math.cos(a)*.38*scale,y+2.02*scale,z+Math.sin(a)*.38*scale);
+    dummy.position.set(x+Math.cos(a)*.38*scale,y+3.55*scale,z+Math.sin(a)*.38*scale);
     dummy.quaternion.setFromUnitVectors(up,dir);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();branches.setMatrixAt(branchIndex++,dummy.matrix);
    }
    for(let leaf=0;leaf<9;leaf++){
-    const a=yaw+leaf*2.399963,ring=this.rng.range(.22,1.0),height=this.rng.range(2.55,3.95);
+    const a=yaw+leaf*2.399963,ring=this.rng.range(.22,1.0),height=this.rng.range(4.25,6.2);
     dummy.position.set(x+Math.cos(a)*ring*scale,y+height*scale,z+Math.sin(a)*ring*scale);
     dummy.rotation.set(this.rng.range(-.22,.22),a+this.rng.range(-.35,.35),this.rng.range(-.22,.22));
     const size=this.rng.range(.88,1.38)*scale;dummy.scale.set(size*1.18,size*.92,size*1.08);dummy.updateMatrix();crowns.setMatrixAt(crownIndex,dummy.matrix);

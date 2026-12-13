@@ -63,7 +63,7 @@ export class DioramaWorld{
   }
   trunkBatch.instanceMatrix.needsUpdate=true;trunkBatch.instanceColor.needsUpdate=true;
   crownBatch.count=crowns;crownBatch.instanceMatrix.needsUpdate=true;crownBatch.instanceColor.needsUpdate=true;
-  trunkBatch.castShadow=false;trunkBatch.receiveShadow=false;crownBatch.castShadow=false;crownBatch.receiveShadow=false;
+  trunkBatch.frustumCulled=false;crownBatch.frustumCulled=false;trunkBatch.castShadow=false;trunkBatch.receiveShadow=false;crownBatch.castShadow=false;crownBatch.receiveShadow=false;
   this.groups.decor.add(trunkBatch,crownBatch);
 
   const mountainCount=mountains.count;
@@ -104,19 +104,19 @@ export class DioramaWorld{
    const curve=new THREE.CatmullRomCurve3(points,false,'catmullrom',.3);
    this.pathCurves.push({id:path.id,lane:path.lane,curve});
    const samples=curve.getPoints(160),positions=[],uv=[],indices=[];
-   const width=path.lane==='air'?.48:1.55;
+   const width=path.lane==='air'?.62:1.78;
    for(let i=0;i<samples.length;i++){
     const p=samples[i],t=curve.getTangent(i/(samples.length-1)),side=V(-t.z,0,t.x).normalize();
-    for(const sign of [-1,1]){const q=p.clone().addScaledVector(side,sign*width);positions.push(q.x,q.y-(path.lane==='air'?0.015:.13),q.z);uv.push(i/8,sign>0?1:0)}
+    for(const sign of [-1,1]){const q=p.clone().addScaledVector(side,sign*width);positions.push(q.x,q.y+(path.lane==='air'?0.015:.035),q.z);uv.push(i/8,sign>0?1:0)}
    }
    for(let i=0;i<samples.length-1;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
    const road=new THREE.Mesh(geometry,path.lane==='air'?airMat:roadMat);road.receiveShadow=true;this.groups.paths.add(road);
    if(path.lane==='ground'){
     for(const sign of [-1,1]){
-     const bankPoints=samples.map((p,i)=>{const t=curve.getTangent(i/(samples.length-1)),side=V(-t.z,0,t.x).normalize();return p.clone().addScaledVector(side,sign*width*1.04).add(V(0,.055,0))});
+     const bankPoints=samples.map((p,i)=>{const t=curve.getTangent(i/(samples.length-1)),side=V(-t.z,0,t.x).normalize();return p.clone().addScaledVector(side,sign*width*1.08).add(V(0,.13,0))});
      const bankCurve=new THREE.CatmullRomCurve3(bankPoints,false,'catmullrom',.25);
-     const bank=new THREE.TubeGeometry(bankCurve,150,.105,7,false);
+     const bank=new THREE.TubeGeometry(bankCurve,150,.14,8,false);
      mesh(bank,bankMat,this.groups.paths,[0,0,0]);
     }
    }else{
@@ -137,13 +137,50 @@ export class DioramaWorld{
   stones.count=n;stones.castShadow=true;stones.receiveShadow=true;this.groups.paths.add(stones);
  }
  buildWater(){
-  const mat=this.materials.water.clone();mat.transparent=false;mat.opacity=1;mat.side=THREE.FrontSide;mat.roughness=.24;mat.metalness=.16;
-  const configs=[{x:this.map.size.width/2-.12,z:0,w:.6,d:this.map.size.depth*.98},{x:0,z:this.map.size.depth/2-.08,w:this.map.size.width*.9,d:.45}];
-  for(let i=0;i<configs.length;i++){const c=configs[i],g=new THREE.PlaneGeometry(c.w,c.d,20,20);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,mat);m.position.set(c.x,-.06,c.z);m.receiveShadow=false;m.castShadow=false;this.root.add(m);this.water.push(m)}
-  const foamMat=new THREE.MeshBasicMaterial({color:0xc1e4ca,transparent:true,opacity:.16,depthWrite:false});
-  const foamGeo=new THREE.TorusGeometry(.14,.012,4,9),foam=new THREE.InstancedMesh(foamGeo,foamMat,35),dummy=new THREE.Object3D();let n=0;
-  for(let i=0;i<35;i++){const x=this.rng.range(-this.map.size.width*.5+1,this.map.size.width*.5-1),z=this.rng.range(-this.map.size.depth*.5+1,this.map.size.depth*.5-1);dummy.position.set(x,.012,z);dummy.rotation.set(-Math.PI/2,this.rng.range(0,6),0);const scale=this.rng.range(.55,1.5);dummy.scale.set(scale,scale*.6,scale);dummy.updateMatrix();foam.setMatrixAt(n++,dummy.matrix)}
-  foam.count=n;foam.instanceMatrix.needsUpdate=true;this.groups.paths.add(foam);
+  const waterMat=this.materials.water.clone();
+  waterMat.color.set(0x378c91);waterMat.transparent=false;waterMat.opacity=1;
+  waterMat.side=THREE.DoubleSide;waterMat.roughness=.2;waterMat.metalness=.2;waterMat.clearcoat=.8;
+  const foamMat=new THREE.MeshBasicMaterial({color:0xc4ead9,transparent:true,opacity:.42,depthWrite:false});
+  const edges=this.map.terrain?.waterEdges||[];
+  for(let edgeIndex=0;edgeIndex<edges.length;edgeIndex++){
+   const edge=edges[edgeIndex],w=this.map.size.width,d=this.map.size.depth;
+   let points;
+   if(edge==='east')points=[[w*.5-1.15,-d*.56],[w*.5-1.65,-d*.2],[w*.5-1.05,d*.18],[w*.5-1.2,d*.56]];
+   else if(edge==='west')points=[[-w*.5+1.15,-d*.56],[-w*.5+1.65,-d*.2],[-w*.5+1.05,d*.18],[-w*.5+1.2,d*.56]];
+   else if(edge==='north')points=[[-w*.58,-d*.5+1.05],[-w*.18,-d*.5+1.55],[w*.18,-d*.5+.95],[w*.58,-d*.5+1.15]];
+   else if(edge==='south')points=[[-w*.58,d*.5-1.05],[-w*.18,d*.5-1.55],[w*.18,d*.5-.95],[w*.58,d*.5-1.15]];
+   else continue;
+   const curve=new THREE.CatmullRomCurve3(points.map(p=>this.pathPoint(p[0],p[1]).add(V(0,.02,0))),false,'catmullrom',.28);
+   const samples=curve.getPoints(120),positions=[],uv=[],indices=[],foamA=[],foamB=[];
+   const halfWidth=1.18;
+   for(let i=0;i<samples.length;i++){
+    const p=samples[i],t=curve.getTangent(i/(samples.length-1)),side=V(-t.z,0,t.x).normalize();
+    for(const sign of [-1,1]){
+     const q=p.clone().addScaledVector(side,sign*halfWidth);
+     positions.push(q.x,q.y,q.z);uv.push(i/12,sign>0?1:0);
+     const bank=p.clone().addScaledVector(side,sign*(halfWidth+.11)).add(V(0,.015,0));
+     (sign<0?foamA:foamB).push(bank);
+    }
+   }
+   for(let i=0;i<samples.length-1;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
+   const geometry=new THREE.BufferGeometry();
+   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
+   const river=new THREE.Mesh(geometry,waterMat);river.receiveShadow=false;river.castShadow=false;river.frustumCulled=false;river.renderOrder=2;this.groups.paths.add(river);this.water.push(river);
+   for(const bank of [foamA,foamB]){
+    const foamCurve=new THREE.CatmullRomCurve3(bank,false,'catmullrom',.25);
+    const line=mesh(new THREE.TubeGeometry(foamCurve,120,.045,6,false),foamMat,this.groups.paths,[0,0,0]);
+    line.renderOrder=3;
+   }
+   // Pebble clusters and lily pads sit on the calmer edge of the water.
+   const padGeo=new THREE.CircleGeometry(.22,12),padMat=new THREE.MeshStandardMaterial({color:0x6da77a,roughness:.72,side:THREE.DoubleSide});
+   const pads=new THREE.InstancedMesh(padGeo,padMat,8),dummy=new THREE.Object3D();
+   for(let i=0;i<8;i++){
+    const t=.08+i*.117,p=curve.getPointAt(t);dummy.position.copy(p).add(V((i%2?1:-1)*1.45,.045,0));
+    dummy.rotation.set(-Math.PI/2,this.rng.range(0,6),0);dummy.scale.setScalar(this.rng.range(.65,1.25));dummy.updateMatrix();pads.setMatrixAt(i,dummy.matrix);
+   }
+   pads.frustumCulled=false;pads.instanceMatrix.needsUpdate=true;this.groups.paths.add(pads);
+  }
  }
  buildSlots(){
   this.map.buildSlots.forEach((data,index)=>{const [x,y,z]=data.position,h=this.heightAt(x,z),group=new THREE.Group();group.position.set(x,h+.06,z);this.groups.slots.add(group);
@@ -181,7 +218,7 @@ export class DioramaWorld{
   if(!count)return;
   const trunkGeo=new THREE.CylinderGeometry(.18,.36,2.8,10,2);
   const branchGeo=new THREE.CylinderGeometry(.065,.16,1.55,8,2);
-  const canopyGeo=new THREE.IcosahedronGeometry(.72,2);
+  const canopyGeo=new THREE.IcosahedronGeometry(.92,1);
   const trunks=new THREE.InstancedMesh(trunkGeo,this.materials.bark,count);
   const branches=new THREE.InstancedMesh(branchGeo,this.materials.bark,count*3);
   const crowns=new THREE.InstancedMesh(canopyGeo,this.materials.leaves,count*9);
@@ -200,15 +237,15 @@ export class DioramaWorld{
     dummy.quaternion.setFromUnitVectors(up,dir);dummy.scale.set(scale,scale,scale);dummy.updateMatrix();branches.setMatrixAt(branchIndex++,dummy.matrix);
    }
    for(let leaf=0;leaf<9;leaf++){
-    const a=yaw+leaf*2.399963,ring=this.rng.range(.22,1.0),height=this.rng.range(2.65,3.75);
+    const a=yaw+leaf*2.399963,ring=this.rng.range(.22,1.0),height=this.rng.range(2.55,3.95);
     dummy.position.set(x+Math.cos(a)*ring*scale,y+height*scale,z+Math.sin(a)*ring*scale);
     dummy.rotation.set(this.rng.range(-.22,.22),a+this.rng.range(-.35,.35),this.rng.range(-.22,.22));
-    const size=this.rng.range(.68,1.18)*scale;dummy.scale.set(size*1.15,size*.82,size*.96);dummy.updateMatrix();crowns.setMatrixAt(crownIndex,dummy.matrix);
+    const size=this.rng.range(.88,1.38)*scale;dummy.scale.set(size*1.18,size*.92,size*1.08);dummy.updateMatrix();crowns.setMatrixAt(crownIndex,dummy.matrix);
     const tint=new THREE.Color().setHSL(.30+this.rng.range(-.035,.035),.34+this.rng.range(0,.18),.29+this.rng.range(0,.18));crowns.setColorAt(crownIndex++,tint);
    }
   }
   trunks.count=trunkIndex;branches.count=branchIndex;crowns.count=crownIndex;
-  for(const inst of [trunks,branches,crowns]){inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;inst.castShadow=inst===trunks;inst.receiveShadow=inst===trunks;this.groups.decor.add(inst)}
+  for(const inst of [trunks,branches,crowns]){inst.instanceMatrix.needsUpdate=true;if(inst.instanceColor)inst.instanceColor.needsUpdate=true;inst.frustumCulled=false;inst.castShadow=inst===trunks;inst.receiveShadow=inst===trunks;this.groups.decor.add(inst)}
  }
  makeTree(x,z,s){
   const y=this.heightAt(x,z),tree=new THREE.Group();tree.position.set(x,y,z);tree.scale.setScalar(s);this.groups.decor.add(tree);
@@ -248,7 +285,7 @@ export class DioramaWorld{
    else if(a.kind==='beam')o.material.opacity=.03+Math.sin(time*.0005+a.phase)*.012;
    else if(a.kind==='beacon')o.rotation.y+=dt*.7;
   }
-  for(let i=0;i<this.water.length;i++){const m=this.water[i];if(m.material.normalMap)m.material.normalMap.offset.x=(time*.000018)*(i?1:-1);m.position.y=-.06+Math.sin(time*.001+i)*.018}
+  for(let i=0;i<this.water.length;i++){const m=this.water[i];if(m.material.normalMap)m.material.normalMap.offset.x=(time*.000018)*(i?1:-1);m.position.y=Math.sin(time*.001+i)*.012}
   if(this.openWater){if(this.openWater.material.normalMap)this.openWater.material.normalMap.offset.x=time*.000009;this.openWater.position.y=-4.35+Math.sin(time*.00045)*.018}
  }
  dispose(){

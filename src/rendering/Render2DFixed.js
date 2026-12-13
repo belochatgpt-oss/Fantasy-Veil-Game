@@ -361,14 +361,16 @@ export class Render2DFixed extends RenderBackend{
   this.frameMs=this.frameMs*.82+frameMs*.18;this.frames++;this.frameClock+=frameMs/1000;this.renderedFrames++;
   if(this.frameClock>=1){this.fps=this.frames/this.frameClock;this.frames=0;this.frameClock=0}
   const entityCount=battle?battle.towers.length+battle.enemies.length:0;
-  const poolTotals=this.poolStats(session);
+  const poolTotals=this.poolStats(battle);
   const poolStats={acquires:Math.max(0,poolTotals.acquires-this.lastPoolStats.acquires),releases:Math.max(0,poolTotals.releases-this.lastPoolStats.releases)};
   this.lastPoolStats=poolTotals;
-  this.doctor.record({simulatedEntities:entityCount,rendererEntities:this.rendererEntityCount,visibleSprites:this.visibleEntityCount,
+  const renderCpuMs=performance.now()-start;
+  this.doctor.record({presentation:'2D FIXED',simulatedEntities:entityCount,rendererEntities:this.rendererEntityCount,visibleSprites:this.visibleEntityCount,
    culledEntities:this.culledEntityCount,duplicateIds:this.duplicateIdCount,atlasPages:this.spriteAtlas.ready?this.spriteAtlas.pageCount:0,
    atlasFrames:this.spriteAtlas.frames.size,textureUploads:this.textureUploadsThisFrame,poolAcquires:poolStats.acquires,poolReleases:poolStats.releases,
-   mapBakes:this.mapBakeCount,atlasBakes:this.atlasBakeCount,bakeAfterReady:this.bakeAfterReady,fps:this.fps,frameMs:this.frameMs});
-  if(this.profilerVisible)this.updateProfiler(performance.now()-start);
+   mapBakes:this.mapBakeCount,atlasBakes:this.atlasBakeCount,bakeAfterReady:this.bakeAfterReady,fps:this.fps,frameMs:this.frameMs,
+   drawCalls:null,triangles:null,canvasOps:this.canvasOps,renderCpuMs});
+  if(this.profilerVisible)this.updateProfiler(renderCpuMs);
  }
  poolStats(session){
   let acquires=session?.renderPoolAcquireCount||0,releases=session?.renderPoolReleaseCount||0;

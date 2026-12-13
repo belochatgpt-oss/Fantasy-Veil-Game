@@ -58,21 +58,33 @@ export class EnemyFactory{
   if(this.typeConfigs.has(def.id))return this.typeConfigs.get(def.id);
   const id=def.id;
   const size=id==='boss'?1.6:id==='miniBoss'?1.3:id==='brute'?1.15:id==='swarmer'?.55:1;
-  const color=id==='brute'||id==='miniBoss'||id==='boss'?0x71658b:
-    id==='flyer'?0x8cc7c0:id==='healer'?0xc9d4c5:id==='shielder'?0x728795:
-    id==='veiled'?0x4c3d68:id==='runner'?0x9b85be:0x8e75b7;
-  const skinKind=id==='veiled'||id==='boss'?'crystal':'leaves';
+  const palette={
+   wisp:{color:0xb8ead2,emissive:0x2a8c6b,glow:.62},
+   swarmer:{color:0xb9e5a0,emissive:0x3c9b58,glow:.38},
+   runner:{color:0xa88acb,emissive:0x53358b,glow:.42},
+   brute:{color:0x82976b,emissive:0x314f32,glow:.34},
+   flyer:{color:0x8ed8d0,emissive:0x277e89,glow:.5},
+   healer:{color:0xe0e8b8,emissive:0x9b9b45,glow:.52},
+   shielder:{color:0x96b8c6,emissive:0x426b83,glow:.42},
+   splitter:{color:0xd4b4f0,emissive:0x7050a5,glow:.58},
+   veiled:{color:0xa58ad6,emissive:0x5b3c99,glow:.72},
+   miniBoss:{color:0x9986b8,emissive:0x62428d,glow:.52},
+   boss:{color:0xc4a4d1,emissive:0x70408f,glow:.74}
+  };
+  const look=palette[id]||{color:0x9bcfa9,emissive:0x2d7550,glow:.35};
+  const color=look.color;
   let geometry;
   if(id==='brute'||id==='boss'||id==='miniBoss')geometry=new THREE.DodecahedronGeometry(.53,1);
   else if(id==='swarmer')geometry=new THREE.OctahedronGeometry(.32,1);
   else if(id==='healer')geometry=new THREE.SphereGeometry(.39,10,8);
   else if(id==='runner')geometry=new THREE.TetrahedronGeometry(.42,1);
   else if(id==='shielder')geometry=new THREE.IcosahedronGeometry(.48,1);
+  else if(id==='flyer')geometry=new THREE.OctahedronGeometry(.48,1);
   else geometry=new THREE.IcosahedronGeometry(.4,id==='veiled'?2:1);
-  const material=this.tx.material(skinKind,{
-   color,roughness:.5,metalness:.12,clearcoat:.4,
-   emissive:id==='veiled'?0x3b2b69:0x17112b,
-   emissiveIntensity:.45
+  const material=new THREE.MeshPhysicalMaterial({
+   color,roughness:id==='boss'||id==='veiled'?.28:.43,metalness:id==='boss'||id==='splitter'?.18:.06,
+   clearcoat:.72,clearcoatRoughness:.28,emissive:look.emissive,emissiveIntensity:look.glow,
+   sheen:.35,sheenColor:new THREE.Color(color).multiplyScalar(1.35),flatShading:false
   });
   const core=this.makeBatch(geometry,material,this.capacity,'EnemyCore_'+id);
   const config={

@@ -165,7 +165,7 @@ export class Renderer3D{
  pointerNDC(event){const rect=this.canvas.getBoundingClientRect();this.pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);this.raycaster.setFromCamera(this.pointer,this.camera)}
  pick(event,objects){this.pointerNDC(event);return this.raycaster.intersectObjects(objects,true)}
  groundPoint(event){this.pointerNDC(event);const point=new THREE.Vector3();return this.raycaster.ray.intersectPlane(this.groundPlane,point)?point:null}
- handleContextLost(event){event.preventDefault();this.flickerDetector?.recordEvent('webgl-context-lost',{});this.contextLost=true;this.profilerPanel.hidden=false;this.profilerPanel.textContent='FANTASY VEIL\nGRAPHICS CONTEXT LOST\nWaiting for the browser to restore WebGL…'}
+ handleContextLost(event){event.preventDefault();this.flickerDetector?.recordEvent('webgl-context-lost',{});this.contextLost=true;this.profilerPanel.textContent='FANTASY VEIL\nGRAPHICS CONTEXT LOST\nWaiting for the browser to restore WebGL…'}
  handleContextRestored(){this.flickerDetector?.recordEvent('webgl-context-restored',{});this.contextLost=false;this.resize();this.setProfilerVisible(false)}
  dispose(){
   this.cameraController.dispose();this.resizeObserver?.disconnect();window.removeEventListener('orientationchange',this.onOrientationChange);

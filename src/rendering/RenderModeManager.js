@@ -93,7 +93,6 @@ export class RenderModeManager{
   }catch(error){
    this.flickerDetector?.recordEvent('render-error',{mode:this.mode,message:String(error?.message||error)});
    this.fixed.doctor.reportError(error,this.mode+'-render');
-   this.fixed.doctor.toggle(true);
    if(this.mode==='fixed2d')this.fixed.renderErrorFrame(error);
    else console.error('[Fantasy Veil] 2.5D frame failed; see Render Doctor.',error);
   }

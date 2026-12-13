@@ -111,7 +111,7 @@ export class Render2DFixed extends RenderBackend{
   this.root=root;this.config=config;this.cache=new MapBakeCache();
   this.ctx=canvas.getContext('2d',{alpha:false,desynchronized:true});
   if(!this.ctx)throw new Error('Canvas 2D rendering is unavailable on this device.');
-  this.image=null;this.map=null;this.world=null;this.session=null;this.ready=false;this.readyPromise=Promise.resolve(false);
+  this.image=null;this.map=null;this.world=null;this.session=null;this.ready=false;this.readyPromise=Promise.resolve(false);this.flickerDetector=null;this.frameCulledIds=new Set();this.frameHiddenIds=new Set();this.canvasResizeCount=0;
   this.initGeneration=0;this.mapRect={x:0,y:0,width:1,height:1};this.viewWidth=1;this.viewHeight=1;this.dpr=1;this.worldW=1;this.worldD=1;this.ppu=1;
   this.pointerStates=new Map();this.gestureSuppressed=false;
   this.frameMs=16.67;this.fps=60;this.frames=0;this.frameClock=0;this.lastTime=0;
@@ -139,7 +139,7 @@ export class Render2DFixed extends RenderBackend{
   canvas.addEventListener('pointermove',this.onPointerMove,true);
   canvas.addEventListener('pointerup',this.onPointerUp,true);
   canvas.addEventListener('pointercancel',this.onPointerUp,true);
-  this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(root);this.resize();
+  this.resizeObserver=new ResizeObserver(entries=>{this.flickerDetector?.recordEvent('resize-observer',{width:this.root.clientWidth,height:this.root.clientHeight,entries:entries.length,mode:'2D'});this.resize()});this.resizeObserver.observe(root);this.resize();
   this.onContextLost=event=>{event.preventDefault();this.doctor.reportError(new Error('2D canvas context lost'),'context');};
   this.onContextRestored=()=>{this.resize();this.doctor.warn('context-restored','2D canvas context restored; retained map and atlas are reused')};
   canvas.addEventListener('contextlost',this.onContextLost);
@@ -223,8 +223,10 @@ export class Render2DFixed extends RenderBackend{
   const w=Math.max(1,this.root.clientWidth),h=Math.max(1,this.root.clientHeight);this.viewWidth=w;this.viewHeight=h;
   this.dpr=Math.min(window.devicePixelRatio||1,this.config.performance?.max2dDpr||3);
   const pixelWidth=Math.max(1,Math.round(w*this.dpr)),pixelHeight=Math.max(1,Math.round(h*this.dpr));
+  const changed=this.canvas.width!==pixelWidth||this.canvas.height!==pixelHeight;
   if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth;
   if(this.canvas.height!==pixelHeight)this.canvas.height=pixelHeight;
+  if(changed){this.canvasResizeCount++;this.flickerDetector?.recordEvent('canvas-resize',{width:pixelWidth,height:pixelHeight,dpr:this.dpr,count:this.canvasResizeCount})}
   this.canvas.style.width=w+'px';this.canvas.style.height=h+'px';this.ctx.setTransform(this.dpr,0,0,this.dpr,0,0);
   if(this.image){
    // Cover the complete gameplay viewport. The bake is already aspect-aware,
@@ -286,7 +288,7 @@ export class Render2DFixed extends RenderBackend{
  }
  drawEnemy(enemy,time){
   const p=this.mapToScreen(enemy.position.x,enemy.position.z),ctx=this.ctx,unit=this.mapRect.width/this.worldW;
-  if(enemy.def.behaviors?.includes('stealth')&&!this.session.isRevealed(enemy)){this.culledEntityCount++;return}
+  if(enemy.def.behaviors?.includes('stealth')&&!this.session.isRevealed(enemy)){this.culledEntityCount++;this.frameHiddenIds.add(String(enemy.id??'unknown'));return}
   const width=unit*(enemy.def.id==='boss'?3.6:enemy.def.id==='brute'||enemy.def.id==='miniBoss'?3.05:2.58);
   const height=width*1.1,bob=enemy.air?Math.sin(time*.006+enemy.progress*17)*3:Math.sin(time*.004+enemy.progress*9)*1.4;
   const shadowX=p.x+width*.12,shadowY=p.y+height*.28;
@@ -345,7 +347,7 @@ export class Render2DFixed extends RenderBackend{
   if(this.image){ctx.drawImage(this.image,this.mapRect.x,this.mapRect.y,this.mapRect.width,this.mapRect.height);this.canvasOps++}
   const battle=this.session;
   if(battle){
-   this.drawList.length=0;this.seenEntityIds.clear();this.renderedEntityIds.clear();
+   this.drawList.length=0;this.seenEntityIds.clear();this.renderedEntityIds.clear();this.frameCulledIds.clear();this.frameHiddenIds.clear();
    for(let i=0;i<battle.towers.length;i++){const tower=battle.towers[i];tower._fvSortY=tower.position.z;this.drawList.push(tower)}
    for(let i=0;i<battle.enemies.length;i++){const enemy=battle.enemies[i];enemy._fvSortY=enemy.position.z;this.drawList.push(enemy)}
    this.rendererEntityCount=this.drawList.length;
@@ -353,7 +355,7 @@ export class Render2DFixed extends RenderBackend{
     const item=this.drawList[i],id=String(item.id??item.model?.uuid??'unknown');
     if(this.seenEntityIds.has(id))this.duplicateIdCount++;else this.seenEntityIds.add(id);
     const point=this.mapToScreen(item.position.x,item.position.z),pad=48;
-    if(point.x< -pad||point.x>this.viewWidth+pad||point.y< -pad||point.y>this.viewHeight+pad){this.culledEntityCount++;continue}
+    if(point.x< -pad||point.x>this.viewWidth+pad||point.y< -pad||point.y>this.viewHeight+pad){this.culledEntityCount++;this.frameCulledIds.add(id);continue}
     const before=this.visibleEntityCount;
     if(item.slotIndex!==undefined&&item.model)this.drawWard(item);
     else if(item.position&&item.def)this.drawEnemy(item,time);
@@ -371,6 +373,7 @@ export class Render2DFixed extends RenderBackend{
   const poolStats={acquires:Math.max(0,poolTotals.acquires-this.lastPoolStats.acquires),releases:Math.max(0,poolTotals.releases-this.lastPoolStats.releases)};
   this.lastPoolStats=poolTotals;
   const renderCpuMs=performance.now()-start;
+  this.flickerDetector?.recordFrame({mode:'2D FIXED',time,entityIds:this.seenEntityIds,drawnIds:this.renderedEntityIds,culledIds:this.frameCulledIds,hiddenIds:this.frameHiddenIds,simEntityCount:entityCount,rendererEntityCount:this.rendererEntityCount,atlasPages:this.spriteAtlas.ready?this.spriteAtlas.pageCount:0,textureUploads:0,renderTargetRecreations:0,canvasResizes:this.canvasResizeCount,poolAcquire:poolStats.acquires,poolRelease:poolStats.releases});
   this.doctor.record({presentation:'2D FIXED',simulatedEntities:entityCount,rendererEntities:this.rendererEntityCount,visibleSprites:this.visibleEntityCount,
    culledEntities:this.culledEntityCount,duplicateIds:this.duplicateIdCount,atlasPages:this.spriteAtlas.ready?this.spriteAtlas.pageCount:0,
    atlasFrames:this.spriteAtlas.frames.size,textureUploads:this.textureUploadsThisFrame,poolAcquires:poolStats.acquires,poolReleases:poolStats.releases,

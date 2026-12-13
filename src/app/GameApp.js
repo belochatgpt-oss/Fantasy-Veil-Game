@@ -60,7 +60,8 @@ export class GameApp{
    this.renderer.onPerformanceNotice=message=>this.ui?.toast('RENDER SCALE '+message+' · TEXTURE DETAIL PRESERVED');
    this.loop=new FixedLoop((dt)=>this.update(dt),(alpha,delta)=>this.draw(alpha,delta),{step:1/60,maxFrame:.12});this.loop.start();
    this.progress(1,'THE REALM IS READY','The Heartroot is waiting.');
-   setTimeout(()=>$('boot-screen').hidden=true,220);
+   const hideBoot=()=>$('boot-screen').hidden=true;
+   if(this.renderModes?.flickerDetector)this.renderModes.flickerDetector.scheduleTimeout(hideBoot,220,'boot-screen-hide');else setTimeout(hideBoot,220);
   }catch(error){
    console.error('Fantasy Veil boot failed:',error);
    $('boot-status').textContent='THE VEIL COULD NOT OPEN';$('boot-detail').textContent='The game encountered a loading problem.';
@@ -173,6 +174,8 @@ export class GameApp{
   }
  }
  setRenderDoctorVisible(value){return this.renderModes?.setRenderDoctorVisible(value)??false}
+  setFlickerDetectorVisible(value){return this.renderModes?.setFlickerDetectorVisible(value)??false}
+  printFlickerReport(){return this.renderModes?.printFlickerReport()??null}
  async export2DMap(){try{return await this.renderModes?.fixed.exportMapPNG()}catch(error){this.ui?.toast('MAP EXPORT FAILED · '+String(error.message||error).slice(0,80));return false}}
  recenterCamera(){this.renderModes?.recenter()}
  async fullscreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen?.()}catch{}}

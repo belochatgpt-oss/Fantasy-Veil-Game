@@ -16,7 +16,16 @@ export class DioramaWorld{
   crystal:this.tx.material('crystal',{roughness:.16,metalness:.12,clearcoat:1,emissive:0x8b65dd,emissiveIntensity:.5}),
   water:this.tx.material('water',{roughness:.12,metalness:.2,clearcoat:1})
  }}
- heightAt(x,z){const a=Math.sin(x*.48+this.map.chapter)*.16,b=Math.cos(z*.58)*.13,c=Math.sin((x+z)*.31)*.12;const edge=Math.max(Math.abs(x)/(this.map.size.width*.5),Math.abs(z)/(this.map.size.depth*.5));return .15+a+b+c-Math.max(0,edge-.55)*.6}
+ heightAt(x,z){
+  const amp=Math.max(.35,this.map.terrain?.heightAmplitude||.85);
+  const broad=Math.sin(x*.19+this.map.chapter*.7)*.34+
+   Math.cos(z*.23-this.map.chapter*.35)*.25+
+   Math.sin((x+z)*.135)*.22+Math.cos((x-z)*.082)*.16;
+  const detail=Math.sin(x*.61+z*.38)*Math.cos(z*.47-x*.22)*.045;
+  const edge=Math.max(Math.abs(x)/(this.map.size.width*.5),Math.abs(z)/(this.map.size.depth*.5));
+  const shoreline=Math.max(0,edge-.62);
+  return .12+(broad+detail)*amp-shoreline*shoreline*.34;
+ }
  build(){
   this.buildSurroundings();this.buildIsland();this.buildTerrain();this.buildPaths();this.buildWater();this.buildSlots();this.buildHeartroot();this.buildRuins();this.buildFlora();this.buildLanterns();this.buildLightShafts();return this
  }
@@ -88,12 +97,21 @@ export class DioramaWorld{
   for(let i=0;i<22;i++){const x=this.rng.range(-this.map.size.width*.48,this.map.size.width*.48),z=this.rng.pick([-this.map.size.depth/2-.18,this.map.size.depth/2+.18]),len=this.rng.range(.8,2.7);const root=mesh(new THREE.CylinderGeometry(.025,.12,len,7),this.materials.bark,this.root,[x,-1.5,z]);root.rotation.z=this.rng.range(-.9,.9);root.rotation.x=this.rng.range(-.5,.5)}
  }
  buildTerrain(){
-  const w=this.shellWidth,d=this.shellDepth,seg=Math.max(72,this.q.terrainSegments||80);
-  const geo=new THREE.PlaneGeometry(w,d,seg,Math.max(48,Math.floor(seg*d/w)));geo.rotateX(-Math.PI/2);
-  const pos=geo.attributes.position;
-  for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,this.heightAt(x,z))}
-  geo.computeVertexNormals();
-  const top=new THREE.Mesh(geo,this.materials.grass);top.receiveShadow=true;top.castShadow=false;top.frustumCulled=false;this.root.add(top);
+  const w=this.shellWidth,d=this.shellDepth,seg=Math.max(88,this.q.terrainSegments||88);
+  const geo=new THREE.PlaneGeometry(w,d,seg,Math.max(56,Math.floor(seg*d/w)));geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position,colors=new Float32Array(pos.count*3),color=new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),z=pos.getZ(i),height=this.heightAt(x,z);
+   pos.setY(i,height);
+   const patch=Math.sin(x*.17+z*.09)*.5+Math.cos(z*.21-x*.13)*.5;
+   const warmth=Math.max(0,Math.sin((x-z)*.075))*.06;
+   const light=THREE.MathUtils.clamp(.66+patch*.055+height*.055+warmth,.54,.82);
+   color.setHSL(.285+patch*.014,.42+warmth,.5+light*.27);
+   colors[i*3]=color.r;colors[i*3+1]=color.g;colors[i*3+2]=color.b;
+  }
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+  const terrainMat=this.materials.grass.clone();terrainMat.color.set(0xffffff);terrainMat.vertexColors=true;terrainMat.roughness=.96;
+  const top=new THREE.Mesh(geo,terrainMat);top.receiveShadow=true;top.castShadow=false;top.frustumCulled=false;this.root.add(top);
  }
  pathPoint(x,z){return V(x,this.heightAt(x,z)+.08,z)}
  buildPaths(){

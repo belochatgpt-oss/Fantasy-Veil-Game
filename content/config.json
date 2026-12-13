@@ -99,7 +99,7 @@
   "cameraModes": {
     "default": "free25d",
     "twoDFitPadding": 0.08,
-    "bakeVersion": 4,
+    "bakeVersion": 5,
     "bakeMaxDimension": 4096,
     "spriteBakeVersion": 2,
     "twoDFrameMargin": 8,

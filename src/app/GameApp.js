@@ -64,7 +64,7 @@ export class GameApp{
   }catch(error){
    console.error('Fantasy Veil boot failed:',error);
    $('boot-status').textContent='THE VEIL COULD NOT OPEN';$('boot-detail').textContent='The game encountered a loading problem.';
-   $('boot-error').hidden=false;$('boot-error').textContent=error.message+' — Check your internet connection, then reload the page. Three.js is loaded as a pinned module from jsDelivr.';
+   $('boot-error').hidden=false;$('boot-error').textContent=error.message+' — This is a game startup error, not necessarily a connection problem. Reload after the update; if it persists, open Render Doctor and share the error details.';
    $('boot-progress').style.width='100%';$('boot-progress').style.background='#d48b70';
   }
  }

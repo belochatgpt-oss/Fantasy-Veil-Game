@@ -1,3 +1,5 @@
+import {createMapDefinition,SCALE} from '../content/MapDefinition.js';
+
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function makeRandom(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
 function hash(x,y,seed=0){let n=Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(seed|0,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295}
@@ -77,7 +79,7 @@ function traceSamples(ctx,samples,px,pz){
  for(let i=1;i<samples.length;i++)ctx.lineTo(px(samples[i][0]),pz(samples[i][1]));
 }
 function drawPath(ctx,route,px,pz,scale,rng){
- const air=route.lane==='air',samples=route.samples,base=air?scale*.8:scale*3.55;
+ const air=route.lane==='air',samples=route.samples,base=air?scale*.85:scale*SCALE.pathWidth;
  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
  if(air){
   traceSamples(ctx,samples,px,pz);ctx.strokeStyle='#8e7de255';ctx.lineWidth=base*1.65;ctx.shadowColor='#ae9cff';ctx.shadowBlur=scale*.35;ctx.stroke();ctx.shadowBlur=0;
@@ -184,6 +186,37 @@ function drawWaterEdge(ctx,edge,map,px,pz,scale,rng){
   ctx.fillStyle='#d0e7c5aa';ctx.globalAlpha=.3+rng()*.35;ctx.beginPath();ctx.ellipse(x,y,scale*(.24+rng()*.28),scale*.035,.15,0,Math.PI*2);ctx.fill();
  }
  ctx.restore();return samples;
+}
+function drawRiver(ctx,samples,width,px,pz,scale){
+ if(!samples?.length)return [];
+ const points=samples.map(p=>[p[0],p[1]]);
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+ traceSamples(ctx,points,px,pz);ctx.strokeStyle='#173e3f';ctx.lineWidth=width*scale*1.24;ctx.stroke();
+ traceSamples(ctx,points,px,pz);
+ const water=ctx.createLinearGradient(0,0,0,scale*width);
+ water.addColorStop(0,'#7fd6c9');water.addColorStop(.38,'#398d88');water.addColorStop(1,'#1c6e7a');
+ ctx.strokeStyle=water;ctx.lineWidth=width*scale;ctx.stroke();
+ traceSamples(ctx,points,px,pz);ctx.strokeStyle='#b7e7d4aa';ctx.lineWidth=scale*.13;ctx.stroke();
+ for(let i=8;i<points.length-3;i+=8){
+  const p=points[i],x=px(p[0]),y=pz(p[1]);
+  ctx.globalAlpha=.22+(i%3)*.08;ctx.strokeStyle='#e2fff0';ctx.lineWidth=scale*.035;
+  ctx.beginPath();ctx.ellipse(x,y,scale*(.22+(i%4)*.1),scale*.035,.08,0,Math.PI*2);ctx.stroke();
+ }
+ ctx.restore();return points;
+}
+function drawSpawnPortal(ctx,portal,px,pz,scale){
+ if(!portal?.position)return;
+ const x=px(portal.position[0]),y=pz(portal.position[2]??portal.position[1]??0),r=scale*.9;
+ ctx.save();
+ const glow=ctx.createRadialGradient(x,y,1,x,y,r*2.1);glow.addColorStop(0,'#a9f3d399');glow.addColorStop(.45,'#55c6a755');glow.addColorStop(1,'#55c6a700');
+ ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r*2.1,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#445347';ctx.strokeStyle='#202f28';ctx.lineWidth=scale*.14;
+ ctx.beginPath();ctx.roundRect(x-r*.95,y-r*.95,r*.38,r*1.85,scale*.12);ctx.roundRect(x+r*.57,y-r*.95,r*.38,r*1.85,scale*.12);ctx.fill();ctx.stroke();
+ ctx.beginPath();ctx.roundRect(x-r*.93,y-r*1.2,r*1.86,r*.36,scale*.1);ctx.fill();ctx.stroke();
+ ctx.strokeStyle='#a9e4c6';ctx.lineWidth=scale*.12;ctx.beginPath();ctx.ellipse(x,y-r*.05,r*.62,r*.82,0,0,Math.PI*2);ctx.stroke();
+ ctx.strokeStyle='#f1d795';ctx.lineWidth=scale*.05;ctx.beginPath();ctx.ellipse(x,y-r*.05,r*.76,r*.94,0,0,Math.PI*2);ctx.stroke();
+ ctx.fillStyle='#c1f5dd66';ctx.beginPath();ctx.ellipse(x,y-r*.05,r*.48,r*.7,0,0,Math.PI*2);ctx.fill();
+ ctx.restore();
 }
 function drawBridge(ctx,route,waterSamples,worldToCanvas,scale){
  let best=Infinity,routePoint=null,waterPoint=null,routeIndex=0;
@@ -355,7 +388,8 @@ function drawMapFrame(ctx,w,h,scale){
  vignette.addColorStop(.58,'#153b2600');vignette.addColorStop(1,'#102b20b8');ctx.fillStyle=vignette;ctx.fillRect(0,0,w,h);
  const light=ctx.createLinearGradient(0,0,w*.55,h*.3);light.addColorStop(0,'#fff4c51c');light.addColorStop(1,'#fff4c500');ctx.fillStyle=light;ctx.fillRect(0,0,w,h);
 }
-export function bakeMap(map,{margin=8,aspect=16/9,maxDimension=4096,qualityScale=1}={}){
+export function bakeMap(map,{margin=8,aspect=16/9,maxDimension=4096,qualityScale=1,definition=null}={}){
+ const shared=definition||createMapDefinition(map);
  const frame=worldFrame(map,margin,aspect),max=Math.max(1024,Math.min(4096,maxDimension||4096));
  const ppu=Math.min(72*qualityScale,max/frame.worldW,max/frame.worldD);
  const width=Math.max(512,Math.floor(frame.worldW*ppu)),height=Math.max(512,Math.floor(frame.worldD*ppu));
@@ -363,32 +397,27 @@ export function bakeMap(map,{margin=8,aspect=16/9,maxDimension=4096,qualityScale
  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true});
  const px=x=>(x+frame.worldW*.5)*ppu,pz=z=>(z+frame.worldD*.5)*ppu;
  const worldToCanvas=(x,z)=>({x:px(x),y:pz(z)});
- const rng=makeRandom((map.id.length*3419+map.chapter*811+map.size.width*31+map.size.depth*17)>>>0);
+ const rng=makeRandom(shared.seed);
  drawGrass(ctx,width,height,px,pz,frame,rng,ppu);
- // Grade the meadow BEFORE painting routes and landmarks. A post-pass vignette
- // tinted the road pixels at the map edge and made the startup path validator
- // reject a perfectly valid bake.
  drawMapFrame(ctx,width,height,ppu);
- const paths=map.paths.map(route=>({...route,samples:sampleSpline(route.points,180)}));
- // Water is laid under routes, with foam and shallow banks.
- const waterPaths=(map.terrain?.waterEdges||[]).map(edge=>drawWaterEdge(ctx,edge,map,px,pz,ppu,rng)).filter(Boolean);
- for(const route of paths)drawPath(ctx,route,px,pz,ppu,rng);
- const bridgePositions=[];
- for(const route of paths)if(route.lane==='ground'&&(map.decor?.bridgeCount||0)>0){
-  for(const water of waterPaths){
-   const bridge=drawBridge(ctx,route,water,worldToCanvas,ppu);
-   if(bridge){const duplicate=bridgePositions.some(p=>Math.hypot(p[0]-bridge[0],p[1]-bridge[1])<1.6);if(!duplicate)bridgePositions.push(bridge)}
-  }
+ // Shared route and river samples come from the exact same MapDefinition used by Three.js.
+ const validationPaths=shared.paths.map(route=>({...route,samples:route.samples.map(point=>[point[0],point[1]])}));
+ const displayPaths=shared.roadSegments.map(segment=>({...segment,samples:segment.samples.map(point=>[point[0],point[1]])}));
+ const waterPaths=shared.river?[drawRiver(ctx,shared.river.samples,shared.river.width,px,pz,ppu)]:[];
+ for(const route of displayPaths)drawPath(ctx,route,px,pz,ppu,rng);
+ for(const route of displayPaths)if(route.lane==='ground'&&waterPaths.length){
+  for(const water of waterPaths)drawBridge(ctx,route,water.map(point=>point),worldToCanvas,ppu);
  }
- drawDecor(ctx,map,frame,rng,px,pz,ppu,paths);
+ drawDecor(ctx,map,frame,rng,px,pz,ppu,displayPaths);
  for(const slot of map.buildSlots)drawSlot(ctx,slot,px,pz,ppu);
- // Heartroot is a readable landmark, not a flat dot.
- const ex=map.exit.position[0],ez=map.exit.position[2]??map.exit.position[1]??0,hx=px(ex),hy=pz(ez);
- const halo=ctx.createRadialGradient(hx,hy,ppu*.12,hx,hy,ppu*1.35);halo.addColorStop(0,'#bff0c6dd');halo.addColorStop(.3,'#7acb8a77');halo.addColorStop(1,'#7acb8a00');
- ctx.fillStyle=halo;ctx.beginPath();ctx.arc(hx,hy,ppu*1.35,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#5a3e2a';ctx.fillRect(hx-ppu*.13,hy-ppu*.52,ppu*.26,ppu*.95);
- ctx.fillStyle='#9edb9b';ctx.beginPath();ctx.arc(hx,hy-ppu*.7,ppu*.34,0,Math.PI*2);ctx.fill();
- return {canvas,worldW:frame.worldW,worldD:frame.worldD,frame,ppu,paths:paths.map(path=>({id:path.id,lane:path.lane,samples:path.samples})),worldToCanvas};
+ drawSpawnPortal(ctx,shared.spawnPortal,px,pz,ppu);
+ // Heartroot is drawn at the shared exit coordinates.
+ const ex=shared.exit.position[0],ez=shared.exit.position[2]??shared.exit.position[1]??0,hx=px(ex),hy=pz(ez);
+ const halo=ctx.createRadialGradient(hx,hy,ppu*.12,hx,hy,ppu*1.7);halo.addColorStop(0,'#d4f5c8dd');halo.addColorStop(.3,'#7acb8a77');halo.addColorStop(1,'#7acb8a00');
+ ctx.fillStyle=halo;ctx.beginPath();ctx.arc(hx,hy,ppu*1.7,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#5a3e2a';ctx.fillRect(hx-ppu*.32,hy-ppu*.95,ppu*.64,ppu*1.9);
+ for(let i=0;i<9;i++){const a=i*Math.PI*2/9;ctx.fillStyle=i%2?'#5b9f5a':'#8fc875';ctx.beginPath();ctx.ellipse(hx+Math.cos(a)*ppu*.62,hy-ppu*1.05+Math.sin(a)*ppu*.42,ppu*.7,ppu*.42,a,0,Math.PI*2);ctx.fill()}
+ return {canvas,worldW:frame.worldW,worldD:frame.worldD,frame,ppu,paths:validationPaths.map(path=>({id:path.id,lane:path.lane,samples:path.samples})),worldToCanvas};
 }
 export function validateMapBake(bake,map){
  const ctx=bake.canvas.getContext('2d',{willReadFrequently:true});

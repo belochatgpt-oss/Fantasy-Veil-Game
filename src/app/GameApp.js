@@ -139,7 +139,39 @@ export class GameApp{
  castAbility(id){if(!this.session)return;const ok=this.session.castAbility(id);if(!ok)this.ui.toast('ABILITY IS RECHARGING');this.ui.refreshHUD()}
  setSpeed(){const s=this.session;if(!s)return 1;s.speed=s.speed===1?2:s.speed===2?3:1;return s.speed}
  setQuality(name){if(!this.registry.data.config.quality[name])return;this.renderer.applyQuality(name);this.profile.settings.quality=name;this.progression.updateSettings({quality:name});this.ui.toast('RENDER QUALITY · '+name)}
- async setCameraMode(mode){if(!this.renderModes)return false;const changed=await this.renderModes.switchTo(mode,true);this.profile.settings.cameraMode=mode;try{localStorage.setItem('fantasy-veil-camera-mode',mode)}catch{}this.progression.updateSettings({cameraMode:mode});this.ui?.refreshCameraMode();if(changed)this.ui?.toast(mode==='fixed2d'?'CAMERA · 2D FIXED':'CAMERA · 2.5D FREE');return changed}
+ async setCameraMode(mode){
+  if(!this.renderModes)return false;
+  try{
+   const changed=await this.renderModes.switchTo(mode,true);
+   if(!changed)return false;
+   this.profile.settings.cameraMode=mode;
+   try{localStorage.setItem('fantasy-veil-camera-mode',mode)}catch{}
+   this.progression.updateSettings({cameraMode:mode});
+   this.ui?.refreshCameraMode();
+   this.ui?.toast(mode==='fixed2d'?'CAMERA · 2D FIXED':'CAMERA · 2.5D FREE');
+   return true;
+  }catch(error){
+   console.error('Fantasy Veil camera switch failed:',error);
+   this.ui?.refreshCameraMode();this.ui?.toast('CAMERA SWITCH FAILED · '+String(error.message||error).slice(0,84));
+   return false;
+  }
+ }
+ async set2DQuality(name){
+  if(!this.renderModes)return false;
+  try{
+   await this.renderModes.fixed.setQuality(name);
+   this.profile.settings.quality2d=name;
+   this.progression.updateSettings({quality2d:name});
+   this.ui?.toast('2D MAP QUALITY · '+name.toUpperCase());
+   return true;
+  }catch(error){
+   console.error('Fantasy Veil 2D quality update failed:',error);
+   this.ui?.toast('2D QUALITY FAILED · '+String(error.message||error).slice(0,80));
+   return false;
+  }
+ }
+ setRenderDoctorVisible(value){return this.renderModes?.setRenderDoctorVisible(value)??false}
+ async export2DMap(){try{return await this.renderModes?.fixed.exportMapPNG()}catch(error){this.ui?.toast('MAP EXPORT FAILED · '+String(error.message||error).slice(0,80));return false}}
  recenterCamera(){this.renderModes?.recenter()}
  async fullscreen(){try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen?.()}catch{}}
  buyTalent(id,cost){const ok=this.progression.buyTalent(id,cost);if(ok){this.profile=this.progression.profile;this.ui.toast('TALENT AWAKENED');this.ui.buildWardCards()}return ok}

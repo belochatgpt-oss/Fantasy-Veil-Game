@@ -323,6 +323,14 @@ export class Render2DFixed extends RenderBackend{
   }
   ctx.restore();
  }
+ renderErrorFrame(error){
+  const ctx=this.ctx,w=this.viewWidth,h=this.viewHeight;
+  ctx.setTransform(this.dpr,0,0,this.dpr,0,0);ctx.fillStyle='#082019';ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#f0d58b';ctx.font='700 18px Georgia,serif';ctx.textAlign='center';ctx.fillText('THE VEIL STUMBLED',w*.5,h*.46);
+  ctx.fillStyle='#e2b2a1';ctx.font='12px ui-monospace,monospace';
+  const message=String(error?.message||error).slice(0,130);ctx.fillText(message,w*.5,h*.53);
+  ctx.fillStyle='#a9c3ad';ctx.font='11px system-ui';ctx.fillText('Render Doctor recorded this frame error.',w*.5,h*.59);
+ }
  renderFrame(delta,time,session){
   if(session)this.syncEntities(session);
   const start=performance.now();this.spriteCount=0;this.visibleEntityCount=0;this.culledEntityCount=0;this.rendererEntityCount=0;this.duplicateIdCount=0;this.canvasOps=0;this.textureUploadsThisFrame=0;

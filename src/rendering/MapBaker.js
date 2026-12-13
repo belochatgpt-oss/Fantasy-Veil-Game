@@ -31,8 +31,9 @@ function worldFrame(map,margin,aspect){
  const marginX=Math.max(8,margin),marginZ=Math.max(2.8,margin*.35);
  const innerW=width+2*marginX,innerD=depth+2*marginZ;
  const worldW=Math.max(innerW,innerD*aspect),worldD=Math.max(innerD,innerW/aspect);
- return {worldW,worldD,marginX:Math.max(0,(worldW-width)*.5),marginZ:Math.max(0,(worldD-depth)*.5),playable:{minX:-width/2,maxX:width/2,minZ:-depth/2,maxZ:depth/2}};
+ return {worldW,worldD,aspect:Number(aspect.toFixed(3)),marginX:Math.max(0,(worldW-width)*.5),marginZ:Math.max(0,(worldD-depth)*.5),playable:{minX:-width/2,maxX:width/2,minZ:-depth/2,maxZ:depth/2}};
 }
+export function getMapBakeFrame(map,margin=8,aspect=16/9){return worldFrame(map,margin,aspect)}
 function drawGrass(ctx,w,h,px,pz,frame,rng,scale){
  const palette=['#2f6b3a','#4f9a4b','#7dbb5b','#a9d46b'];
  const base=ctx.createLinearGradient(0,0,w,h);
@@ -300,7 +301,7 @@ export function bakeMap(map,{margin=8,aspect=16/9,maxDimension=4096,qualityScale
  ctx.fillStyle='#5a3e2a';ctx.fillRect(hx-ppu*.13,hy-ppu*.52,ppu*.26,ppu*.95);
  ctx.fillStyle='#9edb9b';ctx.beginPath();ctx.arc(hx,hy-ppu*.7,ppu*.34,0,Math.PI*2);ctx.fill();
  drawMapFrame(ctx,width,height,ppu);
- return {canvas,worldW:frame.worldW,worldD:frame.worldD,frame,ppu,paths,worldToCanvas};
+ return {canvas,worldW:frame.worldW,worldD:frame.worldD,frame,ppu,paths:paths.map(path=>({id:path.id,lane:path.lane,samples:path.samples})),worldToCanvas};
 }
 export function validateMapBake(bake,map){
  const ctx=bake.canvas.getContext('2d',{willReadFrequently:true}),failures=[],samples=[];

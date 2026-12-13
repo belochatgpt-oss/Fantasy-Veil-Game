@@ -1,23 +1,405 @@
 {
-  "id":"skywater-ruins","name":"The Skywater Ruins","chapter":2,"subtitle":"A Bridge Above the Mist","lore":"Broken bridges span a deep, luminous river. The old watchtowers have begun to answer the moon again.","size":{"width":32,"depth":20,"height":4.2},"terrain":{"preset":"mist-isles","heightAmplitude":1.1,"cliffLayers":["#435b63","#4a4c43","#253d42"],"waterEdges":["north","west"]},
-  "camera":{"pitch":50,"yaw":-12,"target":[0,0,0],"zoom":1},
-  "lighting":{"sky":"#a3b9d3","fog":"#8196ac","sun":"#eddbbe","sunIntensity":2.7,"ambient":"#b1c8dc","ambientIntensity":1.7},
-  "paths":[
-    {"id":"mist-bridge","lane":"ground","points":[[-17,-5],[-11,-5],[-6,-1],[0,-1],[5,4],[11,4],[17,0]]},
-    {"id":"broken-arch","lane":"ground","points":[[-17,5],[-11,5],[-6,1],[0,-1],[5,4],[11,4],[17,0]]},
-    {"id":"high-current","lane":"air","points":[[-17,0],[-9,7],[0,7],[9,6],[17,0]]}
+  "id": "skywater-ruins",
+  "name": "The Skywater Ruins",
+  "chapter": 2,
+  "subtitle": "A Bridge Above the Mist",
+  "lore": "Broken bridges span a deep, luminous river. The old watchtowers have begun to answer the moon again.",
+  "size": {
+    "width": 32,
+    "depth": 20,
+    "height": 4.2
+  },
+  "terrain": {
+    "preset": "mist-isles",
+    "heightAmplitude": 1.1,
+    "cliffLayers": [
+      "#435b63",
+      "#4a4c43",
+      "#253d42"
+    ],
+    "waterEdges": [
+      "north",
+      "west"
+    ],
+    "seed": 29117,
+    "blendWidth": 10,
+    "playableFlatten": 0.78,
+    "biomes": [
+      {
+        "id": "mist-meadow",
+        "color": "#5a9b8a",
+        "weight": 1
+      },
+      {
+        "id": "moss-rock",
+        "color": "#546d70",
+        "weight": 0.35
+      },
+      {
+        "id": "riverbank",
+        "color": "#a1b5aa",
+        "weight": 0.22
+      },
+      {
+        "id": "ruin-stone",
+        "color": "#77868b",
+        "weight": 0.15
+      }
+    ]
+  },
+  "camera": {
+    "pitch": 50,
+    "yaw": -12,
+    "target": [
+      0,
+      0,
+      0
+    ],
+    "zoom": 1
+  },
+  "lighting": {
+    "sky": "#a3b9d3",
+    "fog": "#8196ac",
+    "sun": "#eddbbe",
+    "sunIntensity": 2.7,
+    "ambient": "#b1c8dc",
+    "ambientIntensity": 1.7
+  },
+  "paths": [
+    {
+      "id": "mist-bridge",
+      "lane": "ground",
+      "width": 3,
+      "points": [
+        [
+          -17,
+          -5
+        ],
+        [
+          -12,
+          -5
+        ],
+        [
+          -8,
+          -2
+        ],
+        [
+          -4,
+          -2
+        ],
+        [
+          0,
+          -3
+        ],
+        [
+          5,
+          -4
+        ],
+        [
+          10,
+          -2
+        ],
+        [
+          16,
+          -1
+        ]
+      ]
+    },
+    {
+      "id": "broken-arch",
+      "lane": "ground",
+      "width": 3,
+      "points": [
+        [
+          -17,
+          5
+        ],
+        [
+          -12,
+          5
+        ],
+        [
+          -8,
+          2
+        ],
+        [
+          -4,
+          2
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          5,
+          4
+        ],
+        [
+          10,
+          2
+        ],
+        [
+          16,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "high-current",
+      "lane": "air",
+      "width": 1.15,
+      "height": 4.5,
+      "points": [
+        [
+          -18,
+          0
+        ],
+        [
+          -10,
+          7
+        ],
+        [
+          -2,
+          7
+        ],
+        [
+          7,
+          6
+        ],
+        [
+          13,
+          3
+        ],
+        [
+          18,
+          0
+        ]
+      ]
+    }
   ],
-  "buildSlots":[
-    {"id":"sky-01","position":[-11,0,-2.8],"bonus":"high-ground","bonusValue":0.2},
-    {"id":"sky-02","position":[-6,0,4.0],"bonus":"sacred-stone","bonusValue":0.16},
-    {"id":"sky-03","position":[0,0,-5.5],"bonus":"high-ground","bonusValue":0.2},
-    {"id":"sky-04","position":[4,0,0.5],"bonus":"sacred-stone","bonusValue":0.16},
-    {"id":"sky-05","position":[9,0,-2],"bonus":"high-ground","bonusValue":0.2},
-    {"id":"sky-06","position":[13,0,5.4],"bonus":"sacred-stone","bonusValue":0.16}
+  "buildSlots": [
+    {
+      "id": "sky-01",
+      "position": [
+        -11,
+        0,
+        -2.8
+      ],
+      "bonus": "high-ground",
+      "bonusValue": 0.2
+    },
+    {
+      "id": "sky-02",
+      "position": [
+        -6,
+        0,
+        4
+      ],
+      "bonus": "sacred-stone",
+      "bonusValue": 0.16
+    },
+    {
+      "id": "sky-03",
+      "position": [
+        0,
+        0,
+        -5.5
+      ],
+      "bonus": "high-ground",
+      "bonusValue": 0.2
+    },
+    {
+      "id": "sky-04",
+      "position": [
+        4,
+        0,
+        0.5
+      ],
+      "bonus": "sacred-stone",
+      "bonusValue": 0.16
+    },
+    {
+      "id": "sky-05",
+      "position": [
+        9,
+        0,
+        -2
+      ],
+      "bonus": "high-ground",
+      "bonusValue": 0.2
+    },
+    {
+      "id": "sky-06",
+      "position": [
+        13,
+        0,
+        5.4
+      ],
+      "bonus": "sacred-stone",
+      "bonusValue": 0.16
+    }
   ],
-  "decor":{"trees":32,"rocks":55,"ferns":58,"mushrooms":20,"flowers":95,"ruins":12,"lanterns":14,"runestones":12,"bridgeCount":3},
-  "spawn":{"mist-bridge":"west","broken-arch":"west","high-current":"west"},
-  "exit":{"position":[17,0,0]},
-  "waves":[{"groups":[{"enemy":"wisp","count":10,"interval":1}]},{"groups":[{"enemy":"flyer","count":8,"interval":1.2},{"enemy":"runner","count":8,"interval":0.9}]},{"groups":[{"enemy":"healer","count":2,"interval":2},{"enemy":"veiled","count":7,"interval":0.95}]},{"groups":[{"enemy":"brute","count":3,"interval":2.5},{"enemy":"splitter","count":6,"interval":1.1}]},{"groups":[{"enemy":"boss","count":1,"interval":1},{"enemy":"flyer","count":10,"interval":0.8}]}],
-  "music":"skywater-memory","portrait":"chapter-02"
+  "decor": {
+    "trees": 32,
+    "rocks": 55,
+    "ferns": 58,
+    "mushrooms": 20,
+    "flowers": 95,
+    "ruins": 12,
+    "lanterns": 14,
+    "runestones": 12,
+    "bridgeCount": 3
+  },
+  "spawn": {
+    "mist-bridge": "west",
+    "broken-arch": "west",
+    "high-current": "west"
+  },
+  "exit": {
+    "position": [
+      17,
+      0,
+      0
+    ],
+    "plazaRadius": 4,
+    "landmark": "heartroot"
+  },
+  "waves": [
+    {
+      "groups": [
+        {
+          "enemy": "wisp",
+          "count": 10,
+          "interval": 1
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "enemy": "flyer",
+          "count": 8,
+          "interval": 1.2
+        },
+        {
+          "enemy": "runner",
+          "count": 8,
+          "interval": 0.9
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "enemy": "healer",
+          "count": 2,
+          "interval": 2
+        },
+        {
+          "enemy": "veiled",
+          "count": 7,
+          "interval": 0.95
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "enemy": "brute",
+          "count": 3,
+          "interval": 2.5
+        },
+        {
+          "enemy": "splitter",
+          "count": 6,
+          "interval": 1.1
+        }
+      ]
+    },
+    {
+      "groups": [
+        {
+          "enemy": "boss",
+          "count": 1,
+          "interval": 1
+        },
+        {
+          "enemy": "flyer",
+          "count": 10,
+          "interval": 0.8
+        }
+      ]
+    }
+  ],
+  "music": "skywater-memory",
+  "portrait": "chapter-02",
+  "version": 2,
+  "seed": 29117,
+  "junctions": [],
+  "river": {
+    "id": "skywater-river",
+    "width": 5.5,
+    "flowSpeed": 0.22,
+    "points": [
+      [
+        -12,
+        -18
+      ],
+      [
+        -10,
+        -11
+      ],
+      [
+        -6,
+        -5
+      ],
+      [
+        0,
+        -1
+      ],
+      [
+        6,
+        4
+      ],
+      [
+        10,
+        11
+      ],
+      [
+        12,
+        18
+      ]
+    ],
+    "bridges": [
+      {
+        "id": "mist-crossing",
+        "route": "mist-bridge",
+        "position": [
+          -2,
+          -2
+        ],
+        "width": 4
+      },
+      {
+        "id": "arch-crossing",
+        "route": "broken-arch",
+        "position": [
+          5,
+          3
+        ],
+        "width": 4
+      }
+    ]
+  },
+  "spawnPortal": {
+    "id": "mist-rift",
+    "position": [
+      -17.8,
+      0,
+      0
+    ],
+    "rotation": 1.5707963267948966,
+    "width": 7.6,
+    "height": 7.1
+  }
 }

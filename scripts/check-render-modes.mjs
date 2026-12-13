@@ -8,7 +8,9 @@ const required = [
  'src/rendering/Render2DFixed.js',
  'src/rendering/RenderModeManager.js',
  'src/rendering/MapBakeCache.js',
- 'src/rendering/SpriteAtlas.js'
+ 'src/rendering/SpriteAtlas.js',
+ 'src/rendering/MapBaker.js',
+ 'src/rendering/RenderDoctor.js'
 ];
 for (const path of required) assert(existsSync(new URL('../' + path, import.meta.url)), 'Missing renderer module: ' + path);
 
@@ -40,6 +42,12 @@ assert(fixed.includes('screenToWorld(clientX,clientY)'), '2D backend must expose
 assert(fixed.includes('Math.min(window.devicePixelRatio||1,this.config.performance?.max2dDpr||3)'), '2D render resolution must respect configurable DPR cap');
 assert(fixed.includes('ctx.drawImage(this.image'), 'Static map must be one cached image draw');
 assert(fixed.includes('new SpriteAtlas') && fixed.includes('buildCached') && fixed.includes('spriteAtlas.frames.get'), 'Dynamic unit art must be packed into a reusable sprite atlas');
+assert(fixed.includes('await this.ensureSpriteAtlas(session,generation)'), 'The active 2D map must not become ready until its atlas is ready');
+assert(fixed.includes('this.ready=!!this.image&&this.spriteAtlas.ready'), 'The fixed renderer readiness flag must include map and atlas');
+assert(fixed.includes('Missing atlas frame: '+"'+key+'"), 'Missing sprite frames must produce a visible diagnostic instead of disappearing');
+assert(fixed.includes('validateMapBake') && fixed.includes('this.pathTest=validation'), 'The generated map must validate path pixels before becoming active');
+assert(fixed.includes('const next=new SpriteAtlas') && fixed.includes('await next.buildCached') && fixed.includes('this.spriteAtlas=next'), 'Sprite atlas replacement must be atomic');
+assert(fixed.includes('if(this.canvas.width!==pixelWidth)this.canvas.width=pixelWidth'), 'Resize must not clear the same canvas buffer repeatedly');
 
 const camera = read('src/rendering/CameraController.js');
 for (const token of ['projectCorners(', 'intersectPlane(', 'computeTargetLimits(', 'targetLimits.minX', 'targetLimits.maxX', 'minZoom', 'runBoundsSanitySweep']) {
@@ -49,11 +57,20 @@ assert(camera.includes('corner.x<this.bounds.minX') && camera.includes('corner.z
 assert(camera.includes('Math.exp(-this.options.inertiaFriction*dt)'), 'Free camera must use inertial deceleration');
 assert(camera.includes('pitches=[this.options.minPitch,this.pitch,this.options.maxPitch]') && camera.includes('yaws=[this.baseYaw-this.options.yawLimit,this.baseYaw,this.baseYaw+this.options.yawLimit]'), 'Bounds sweep must cover legal pitch and yaw extremes');
 
+const baker = read('src/rendering/MapBaker.js');
+assert(baker.includes('export function bakeMap') && baker.includes('export function validateMapBake'), 'A dedicated data-driven map baker and path-pixel self-test must exist');
+assert(baker.includes("'#d9be86'") && baker.includes("'#c9a66b'") && baker.includes("'#2f6b3a'"), 'The hand-painted path and grass palette must be present');
+assert(!baker.includes('width*worldD*.72/worldW') && !baker.includes('l+110,t+40'), 'Legacy distorted aspect and raw-pixel meadow curves must be removed');
+const doctor = read('src/rendering/RenderDoctor.js');
+for (const metric of ['visibleSprites','culledEntities','atlasPages','textureUploads','poolAcquires','poolReleases','duplicateIds','bakeAfterReady']) assert(doctor.includes(metric), 'Render Doctor metric missing: '+metric);
 const world = read('src/rendering/DioramaWorld.js');
 assert(world.includes('this.shellWidth=map.size.width+2*(this.worldMargin+this.terrainBuffer)'), 'World shell extents must derive from map dimensions and margin');
 assert(world.includes('new THREE.PlaneGeometry(w,d'), 'Terrain must continue over the world shell');
 assert(!world.includes('new THREE.BoxGeometry(w+.42,h,d+.42)'), 'Floating slab geometry must be removed');
 assert(world.includes('buildShellForest()'), 'Decorative forest shell must be generated');
+assert(world.includes("q.y+(path.lane==='air'?0.015:.035)"), '3D ground path must sit above the terrain surface');
+assert(world.includes('this.materials.canopy') && world.includes('inst.frustumCulled=false'), '3D canopy instances need a bright material and robust bounds');
+assert(world.includes('const edges=this.map.terrain?.waterEdges||[]'), '3D water must be derived from map water-edge data');
 
 const battle = read('src/systems/BattleSession.js');
 assert(battle.includes('position:model.position.clone()'), 'Ward simulation positions must be independent from model transforms');
@@ -74,9 +91,14 @@ assert(app.includes('this.renderModes?.screenToWorld(event.clientX,event.clientY
 assert(fixed.includes('consumeTap()') && fixed.includes('gestureSuppressed'), 'Fixed camera must suppress placement on drags and multi-touch');
 assert(app.includes('runBoundsSanitySweep()'), 'Debug startup must be able to sweep camera bounds');
 
+const enemyFactory = read('src/rendering/EnemyFactory.js');
+assert(enemyFactory.includes('const palette={') && enemyFactory.includes('new THREE.MeshPhysicalMaterial'), 'Enemy cores must use distinct readable PBR palettes rather than dark leaf texture tint');
 const ui = read('src/ui/UIController.js');
+assert(ui.includes('quality2d-select') && ui.includes('2D MAP QUALITY'), 'Settings must offer Crisp/Balanced/Fast 2D quality presets');
+assert(ui.includes('showMapPreview()') && ui.includes('RENDER DOCTOR'), 'Settings must expose side-by-side map preview and Render Doctor');
 assert(ui.includes('camera-mode-select') && ui.includes('2.5D FREE CAMERA') && ui.includes('2D FIXED CAMERA'), 'Main settings must provide both camera modes');
 assert(ui.includes('camera-mode-button') && ui.includes('camera-recenter-button'), 'HUD must provide mode toggle and recenter');
+assert(manager.includes('this.fixed.readyPromise') && manager.includes('if(!this.fixed.ready)'), 'Mode switching must wait for the fully loaded fixed renderer');
 assert(ui.includes('this.app.renderModes?.setProfilerVisible'), 'Profiler toggle must target the active renderer');
 
 const index = read('index.html');

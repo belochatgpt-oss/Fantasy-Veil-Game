@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import {SeededRandom} from '../core/SeededRandom.js';
+import {createMapDefinition,terrainHeightAt,SCALE,assertPathContinuity} from '../content/MapDefinition.js';
 
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 function mesh(geo,mat,parent,pos){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);m.castShadow=false;m.receiveShadow=false;parent.add(m);return m}
 export class DioramaWorld{
- constructor(scene,map,textures,quality,events){this.scene=scene;this.root=new THREE.Group();this.root.name='DioramaWorldRoot';scene.add(this.root);this.map=map;this.tx=textures;this.q=quality;this.events=events;this.worldMargin=quality.worldMargin??36;this.terrainBuffer=quality.terrainBuffer??10;this.shellWidth=map.size.width+2*(this.worldMargin+this.terrainBuffer);this.shellDepth=map.size.depth+2*(this.worldMargin+this.terrainBuffer);this.rng=new SeededRandom(map.id.length*812+map.chapter*93);this.slots=[];this.slotHitObjects=[];this.animated=[];this.lights=[];this.pathCurves=[];this.water=[];this.groups={decor:new THREE.Group(),paths:new THREE.Group(),slots:new THREE.Group(),heart:new THREE.Group()};Object.values(this.groups).forEach(g=>this.root.add(g));this.materials=this.makeMaterials()}
+ constructor(scene,map,textures,quality,events){this.scene=scene;this.root=new THREE.Group();this.root.name='DioramaWorldRoot';scene.add(this.root);this.map=map;this.definition=createMapDefinition(map);const continuity=assertPathContinuity(this.definition);if(!continuity.ok)throw new Error('Map '+map.id+' has discontinuous route samples: '+JSON.stringify(continuity.errors.slice(0,3)));this.tx=textures;this.q=quality;this.events=events;this.worldMargin=quality.worldMargin??36;this.terrainBuffer=quality.terrainBuffer??10;this.shellWidth=map.size.width+2*(this.worldMargin+this.terrainBuffer);this.shellDepth=map.size.depth+2*(this.worldMargin+this.terrainBuffer);this.rng=new SeededRandom(this.definition.seed);this.slots=[];this.slotHitObjects=[];this.animated=[];this.lights=[];this.pathCurves=[];this.water=[];this.groups={decor:new THREE.Group(),paths:new THREE.Group(),slots:new THREE.Group(),heart:new THREE.Group()};Object.values(this.groups).forEach(g=>this.root.add(g));this.materials=this.makeMaterials()}
  makeMaterials(){return{
   grass:this.tx.material('grass',{roughness:.95}),
   dirt:this.tx.material('dirt',{roughness:.98}),
@@ -16,26 +17,13 @@ export class DioramaWorld{
   crystal:this.tx.material('crystal',{roughness:.16,metalness:.12,clearcoat:1,emissive:0x8b65dd,emissiveIntensity:.5}),
   water:this.tx.material('water',{roughness:.12,metalness:.2,clearcoat:1})
  }}
- heightAt(x,z){
-  const amp=Math.max(.35,this.map.terrain?.heightAmplitude||.85);
-  const broad=Math.sin(x*.19+this.map.chapter*.7)*.34+
-   Math.cos(z*.23-this.map.chapter*.35)*.25+
-   Math.sin((x+z)*.135)*.22+Math.cos((x-z)*.082)*.16;
-  const detail=Math.sin(x*.61+z*.38)*Math.cos(z*.47-x*.22)*.045;
-  const edge=Math.max(Math.abs(x)/(this.map.size.width*.5),Math.abs(z)/(this.map.size.depth*.5));
-  const shoreline=Math.max(0,edge-.62);
-  return .12+(broad+detail)*amp-shoreline*shoreline*.34;
- }
+ heightAt(x,z){return terrainHeightAt(this.map,x,z)}
  build(){
-  this.buildSurroundings();this.buildIsland();this.buildTerrain();this.buildPaths();this.buildWater();this.buildSlots();this.buildHeartroot();this.buildRuins();this.buildFlora();this.buildLanterns();this.buildLightShafts();return this
+  this.buildSurroundings();this.buildIsland();this.buildTerrain();this.buildPaths();this.buildWater();this.buildSlots();this.buildSpawnPortal();this.buildHeartroot();this.buildRuins();this.buildFlora();this.buildLanterns();this.buildLightShafts();return this
  }
  buildSurroundings(){
-  const ocean=this.materials.water.clone();ocean.color.set(0x164d55);ocean.roughness=.32;ocean.metalness=.18;ocean.clearcoat=.45;ocean.transparent=false;ocean.opacity=1;ocean.side=THREE.FrontSide;
-  const geo=new THREE.PlaneGeometry(this.shellWidth+34,this.shellDepth+34,72,64);geo.rotateX(-Math.PI/2);
-  const p=geo.attributes.position;
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,.035*Math.sin(x*.11+z*.07)+.018*Math.cos(z*.23))}
-  geo.computeVertexNormals();
-  const sea=new THREE.Mesh(geo,ocean);sea.position.y=-4.5;sea.receiveShadow=false;sea.castShadow=false;this.root.add(sea);this.openWater=sea;
+  // The whole visible world is one continuous heightfield. There is no
+  // separate ocean plane or floating island underlay.
   this.buildShellForest();
  }
  buildShellForest(){
@@ -88,134 +76,183 @@ export class DioramaWorld{
   mountains.instanceMatrix.needsUpdate=true;mountains.instanceColor.needsUpdate=true;mountains.castShadow=false;mountains.receiveShadow=false;this.groups.decor.add(mountains);
  }
  buildIsland(){
-  // No exposed floating slab: the ground and its shallow underlay continue
-  // beyond every legal camera position. The camera never sees the underlay edge.
-  const underlay=mesh(new THREE.PlaneGeometry(this.shellWidth,this.shellDepth),this.materials.dirt,this.root,[0,-.42,0]);
-  underlay.rotation.x=-Math.PI/2;underlay.receiveShadow=false;underlay.castShadow=false;
+  // Kept as a compatibility hook for older map loaders. The world has no slab.
  }
  buildUnderRoots(){
   for(let i=0;i<22;i++){const x=this.rng.range(-this.map.size.width*.48,this.map.size.width*.48),z=this.rng.pick([-this.map.size.depth/2-.18,this.map.size.depth/2+.18]),len=this.rng.range(.8,2.7);const root=mesh(new THREE.CylinderGeometry(.025,.12,len,7),this.materials.bark,this.root,[x,-1.5,z]);root.rotation.z=this.rng.range(-.9,.9);root.rotation.x=this.rng.range(-.5,.5)}
  }
  buildTerrain(){
-  const w=this.shellWidth,d=this.shellDepth,seg=Math.max(88,this.q.terrainSegments||88);
-  const geo=new THREE.PlaneGeometry(w,d,seg,Math.max(56,Math.floor(seg*d/w)));geo.rotateX(-Math.PI/2);
+  const w=this.shellWidth,d=this.shellDepth,seg=Math.max(144,this.q.terrainSegments||112);
+  const geo=new THREE.PlaneGeometry(w,d,seg,Math.max(80,Math.floor(seg*d/w)));geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position,colors=new Float32Array(pos.count*3),color=new THREE.Color();
   for(let i=0;i<pos.count;i++){
    const x=pos.getX(i),z=pos.getZ(i),height=this.heightAt(x,z);
    pos.setY(i,height);
-   const patch=Math.sin(x*.17+z*.09)*.5+Math.cos(z*.21-x*.13)*.5;
-   const warmth=Math.max(0,Math.sin((x-z)*.075))*.06;
-   const light=THREE.MathUtils.clamp(.66+patch*.055+height*.055+warmth,.54,.82);
-   color.setHSL(.285+patch*.014,.42+warmth,.5+light*.27);
+   const patch=Math.sin(x*.11+z*.07+this.definition.seed*.0001)*.5+Math.cos(z*.16-x*.09)*.5;
+   const playable=Math.max(Math.abs(x)/(this.map.size.width*.5),Math.abs(z)/(this.map.size.depth*.5));
+   const forest=THREE.MathUtils.smoothstep(playable,.72,1.5);
+   const meadow=new THREE.Color('#5f9a4e'),floor=new THREE.Color('#3e6644'),sunlit=new THREE.Color('#91b95f');
+   color.copy(meadow).lerp(floor,forest*.62).lerp(sunlit,Math.max(0,patch)*.16);
+   color.multiplyScalar(THREE.MathUtils.clamp(.94+height*.045+patch*.045,.78,1.12));
    colors[i*3]=color.r;colors[i*3+1]=color.g;colors[i*3+2]=color.b;
   }
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
-  const terrainMat=this.materials.grass.clone();terrainMat.color.set(0xffffff);terrainMat.vertexColors=true;terrainMat.roughness=.96;
-  const top=new THREE.Mesh(geo,terrainMat);top.receiveShadow=true;top.castShadow=false;top.frustumCulled=false;this.root.add(top);
+  const terrainMat=this.materials.grass.clone();terrainMat.color.set(0xffffff);terrainMat.vertexColors=true;terrainMat.roughness=.96;terrainMat.side=THREE.DoubleSide;
+  const top=new THREE.Mesh(geo,terrainMat);top.name='ContinuousMeadowHeightfield';top.receiveShadow=true;top.castShadow=false;top.frustumCulled=false;this.root.add(top);
  }
  pathPoint(x,z){return V(x,this.heightAt(x,z)+.08,z)}
  buildPaths(){
-  const roadMat=this.materials.dirt;
-  const bankMat=new THREE.MeshStandardMaterial({color:0x74674c,roughness:.92});
-  const airMat=new THREE.MeshPhysicalMaterial({color:0x8a7ee1,emissive:0x4b39ad,emissiveIntensity:.9,transparent:true,opacity:.3,roughness:.22,metalness:.25,clearcoat:1,side:THREE.DoubleSide});
-  for(const path of this.map.paths){
-   const points=path.points.map(p=>{const v=this.pathPoint(p[0],p[1]);if(path.lane==='air')v.y+=1.85;return v});
-   const curve=new THREE.CatmullRomCurve3(points,false,'catmullrom',.3);
-   this.pathCurves.push({id:path.id,lane:path.lane,curve});
-   const samples=curve.getPoints(160),positions=[],uv=[],indices=[];
-   const width=path.lane==='air'?.62:1.78;
+  this.pathCurves=this.definition.paths.map(path=>({id:path.id,lane:path.lane,height:path.height||0,curve:path.curve,definition:path}));
+  const roadMaterial=this.materials.dirt.clone();roadMaterial.color.set(0xffffff);roadMaterial.vertexColors=true;roadMaterial.roughness=.96;roadMaterial.side=THREE.DoubleSide;
+  const airMaterial=new THREE.MeshPhysicalMaterial({color:0x9b8bf0,emissive:0x6650ba,emissiveIntensity:.42,transparent:true,opacity:.54,roughness:.24,metalness:.18,clearcoat:1,side:THREE.DoubleSide,depthWrite:false});
+  const across=[-.5,-.38,-.23,0,.23,.38,.5],roadColours=['#8b6946','#b28d5c','#d4b782','#c6a477','#d4b782','#b28d5c','#8b6946'];
+  const addRibbon=(curve,width,lane,height=0,name='Route')=>{
+   const samples=curve.getSpacedPoints(260),positions=[],uv=[],colors=[],indices=[];
    for(let i=0;i<samples.length;i++){
-    const p=samples[i],t=curve.getTangent(i/(samples.length-1)),side=V(-t.z,0,t.x).normalize();
-    for(const sign of [-1,1]){const q=p.clone().addScaledVector(side,sign*width);positions.push(q.x,q.y+(path.lane==='air'?0.015:.035),q.z);uv.push(i/8,sign>0?1:0)}
-   }
-   for(let i=0;i<samples.length-1;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
-   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
-   const road=new THREE.Mesh(geometry,path.lane==='air'?airMat:roadMat);road.receiveShadow=true;this.groups.paths.add(road);
-   if(path.lane==='ground'){
-    for(const sign of [-1,1]){
-     const bankPoints=samples.map((p,i)=>{const t=curve.getTangent(i/(samples.length-1)),side=V(-t.z,0,t.x).normalize();return p.clone().addScaledVector(side,sign*width*1.08).add(V(0,.13,0))});
-     const bankCurve=new THREE.CatmullRomCurve3(bankPoints,false,'catmullrom',.25);
-     const bank=new THREE.TubeGeometry(bankCurve,150,.14,8,false);
-     mesh(bank,bankMat,this.groups.paths,[0,0,0]);
+    const p=samples[i],t=curve.getTangentAt(i/260),side=V(-t.z,0,t.x).normalize();
+    for(let j=0;j<across.length;j++){
+     const f=across[j],q=p.clone().addScaledVector(side,f*width);
+     let y=this.heightAt(q.x,q.z)+height;
+     if(lane==='ground')y+=Math.abs(f)>.42?.105:Math.abs(f)>.28?.045:-.026;
+     positions.push(q.x,y,q.z);uv.push(i/9,j/(across.length-1));
+     const c=new THREE.Color(lane==='air'?'#9d8bea':roadColours[j]);colors.push(c.r,c.g,c.b);
     }
-   }else{
-    const railMat=new THREE.MeshStandardMaterial({color:0xc2b4ff,emissive:0x7462d6,emissiveIntensity:1.25,roughness:.25,metalness:.45});
-    const tangentStart=curve.getPointAt(.02),tangentEnd=curve.getPointAt(.98);
-    const beacon1=mesh(new THREE.OctahedronGeometry(.22,1),railMat,this.groups.paths,[tangentStart.x,tangentStart.y,tangentStart.z]);
-    const beacon2=mesh(new THREE.OctahedronGeometry(.22,1),railMat,this.groups.paths,[tangentEnd.x,tangentEnd.y,tangentEnd.z]);
-    this.animated.push({object:beacon1,kind:'beacon',phase:0},{object:beacon2,kind:'beacon',phase:2});
    }
+   for(let i=0;i<samples.length-1;i++)for(let j=0;j<across.length-1;j++){
+    const a=i*across.length+j,b=a+across.length;indices.push(a,b,a+1,b,b+1,a+1);
+   }
+   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+   geometry.setIndex(indices);geometry.computeVertexNormals();
+   const material=lane==='air'?airMaterial:roadMaterial;
+   const ribbon=new THREE.Mesh(geometry,material);ribbon.name=name;ribbon.receiveShadow=true;ribbon.castShadow=false;ribbon.frustumCulled=false;ribbon.renderOrder=lane==='air'?5:2;this.groups.paths.add(ribbon);
+   if(lane==='air'){
+    const glow=new THREE.Mesh(new THREE.TubeGeometry(curve,220,.025,5,false),new THREE.MeshBasicMaterial({color:0xd7c8ff,transparent:true,opacity:.8}));
+    glow.position.y=height+.025;glow.renderOrder=6;this.groups.paths.add(glow);
+    for(const t of [.05,.25,.5,.75,.95]){
+     const p=curve.getPointAt(t);p.y=this.heightAt(p.x,p.z)+height;
+     const marker=mesh(new THREE.OctahedronGeometry(.17,1),new THREE.MeshStandardMaterial({color:0xe3d7ff,emissive:0x8c72e8,emissiveIntensity:1.05}),this.groups.paths,[p.x,p.y,p.z]);
+     this.animated.push({object:marker,kind:'beacon',phase:t*6});
+    }
+   }
+   return ribbon;
+  };
+  // Each route has its own branch. A shared junction/merge tail is drawn once.
+  for(const segment of this.definition.roadSegments){
+   addRibbon(segment.curve,segment.width||SCALE.pathWidth,segment.lane,segment.height||0,segment.id);
   }
-  // Instanced stepping stones are scattered beside ground lanes.
-  const rockGeo=new THREE.DodecahedronGeometry(.12,0),stones=new THREE.InstancedMesh(rockGeo,this.materials.stone,420),dummy=new THREE.Object3D();let n=0;
-  for(const p of this.pathCurves.filter(p=>p.lane==='ground'))for(let i=0;i<90;i++){
-   const t=this.rng.range(.04,.96),q=p.curve.getPoint(t),tan=p.curve.getTangent(t),side=V(-tan.z,0,tan.x).normalize(),sgn=this.rng.pick([-1,1]);
-   dummy.position.copy(q).addScaledVector(side,sgn*this.rng.range(1.65,2.15));dummy.position.y=this.heightAt(dummy.position.x,dummy.position.z)+.02;
-   const scale=this.rng.range(.4,1.15);dummy.scale.set(scale,this.rng.range(.45,.85),scale);dummy.rotation.set(this.rng.range(-.2,.2),this.rng.range(0,6),this.rng.range(-.2,.2));dummy.updateMatrix();stones.setMatrixAt(n++,dummy.matrix);
+  for(const junction of this.definition.junctions){
+   const p=junction.points[junction.points.length-1],y=this.heightAt(p[0],p[1]);
+   const marker=mesh(new THREE.DodecahedronGeometry(.48,1),this.materials.stone,this.groups.paths,[p[0],y+.25,p[1]]);
+   marker.name='Junction marker '+junction.id;
+   const glyph=mesh(new THREE.OctahedronGeometry(.2,1),this.glowMaterial(0xe4d49c,0x94732f),this.groups.paths,[p[0],y+.85,p[1]]);
+   this.animated.push({object:glyph,kind:'beacon',phase:1.3});
   }
-  stones.count=n;stones.castShadow=true;stones.receiveShadow=true;this.groups.paths.add(stones);
+  // Small, seeded edge stones keep the road grounded without creating another lane.
+  const stoneGeo=new THREE.DodecahedronGeometry(.14,0),stones=new THREE.InstancedMesh(stoneGeo,this.materials.stone,360),dummy=new THREE.Object3D();let n=0;
+  for(const path of this.pathCurves.filter(p=>p.lane==='ground'))for(let i=0;i<60;i++){
+   const t=this.rng.range(.03,.97),q=path.curve.getPointAt(t),tan=path.curve.getTangentAt(t),side=V(-tan.z,0,tan.x).normalize();
+   const sign=this.rng.pick([-1,1]);dummy.position.copy(q).addScaledVector(side,sign*this.rng.range(1.7,2.35));
+   dummy.position.y=this.heightAt(dummy.position.x,dummy.position.z)+.035;
+   const scale=this.rng.range(.45,.95);dummy.scale.set(scale,this.rng.range(.35,.72),scale);dummy.rotation.set(0,this.rng.range(0,6),0);dummy.updateMatrix();stones.setMatrixAt(n++,dummy.matrix);
+  }
+  stones.count=n;stones.instanceMatrix.needsUpdate=true;stones.frustumCulled=false;this.groups.paths.add(stones);
  }
  buildWater(){
-  const waterMat=this.materials.water.clone();
-  waterMat.color.set(0x378c91);waterMat.transparent=false;waterMat.opacity=1;
-  waterMat.side=THREE.DoubleSide;waterMat.roughness=.2;waterMat.metalness=.2;waterMat.clearcoat=.8;
-  const foamMat=new THREE.MeshBasicMaterial({color:0xc4ead9,transparent:true,opacity:.42,depthWrite:false});
-  const edges=this.map.terrain?.waterEdges||[];
-  for(let edgeIndex=0;edgeIndex<edges.length;edgeIndex++){
-   const edge=edges[edgeIndex],w=this.map.size.width,d=this.map.size.depth;
-   let points;
-   if(edge==='east')points=[[w*.5-1.15,-d*.56],[w*.5-1.65,-d*.2],[w*.5-1.05,d*.18],[w*.5-1.2,d*.56]];
-   else if(edge==='west')points=[[-w*.5+1.15,-d*.56],[-w*.5+1.65,-d*.2],[-w*.5+1.05,d*.18],[-w*.5+1.2,d*.56]];
-   else if(edge==='north')points=[[-w*.58,-d*.5+1.05],[-w*.18,-d*.5+1.55],[w*.18,-d*.5+.95],[w*.58,-d*.5+1.15]];
-   else if(edge==='south')points=[[-w*.58,d*.5-1.05],[-w*.18,d*.5-1.55],[w*.18,d*.5-.95],[w*.58,d*.5-1.15]];
-   else continue;
-   const curve=new THREE.CatmullRomCurve3(points.map(p=>this.pathPoint(p[0],p[1]).add(V(0,.02,0))),false,'catmullrom',.28);
-   const samples=curve.getPoints(120),positions=[],uv=[],indices=[],foamA=[],foamB=[];
-   const halfWidth=1.18;
-   for(let i=0;i<samples.length;i++){
-    const p=samples[i],t=curve.getTangent(i/(samples.length-1)),side=V(-t.z,0,t.x).normalize();
-    for(const sign of [-1,1]){
-     const q=p.clone().addScaledVector(side,sign*halfWidth);
-     positions.push(q.x,q.y,q.z);uv.push(i/12,sign>0?1:0);
-     const bank=p.clone().addScaledVector(side,sign*(halfWidth+.11)).add(V(0,.015,0));
-     (sign<0?foamA:foamB).push(bank);
-    }
+  const river=this.definition.river;if(!river)return;
+  const samples=river.curve.getSpacedPoints(300),half=river.width*.5,positions=[],uv=[],colors=[],indices=[];
+  const waterMaterial=new THREE.MeshPhysicalMaterial({color:0xffffff,vertexColors:true,roughness:.19,metalness:.12,clearcoat:1,clearcoatRoughness:.12,side:THREE.DoubleSide});
+  for(let i=0;i<samples.length;i++){
+   const p=samples[i],t=river.curve.getTangentAt(i/300),side=V(-t.z,0,t.x).normalize();
+   for(const f of [-1,0,1]){
+    const x=p.x+side.x*half*f,z=p.z+side.z*half*f,y=this.heightAt(x,z)-.24+Math.abs(f)*.08;
+    positions.push(x,y,z);uv.push(i/18,(f+1)*.5);
+    const c=new THREE.Color(f===0?'#246d78':f<0?'#4d9e9a':'#398b8d');colors.push(c.r,c.g,c.b);
    }
-   for(let i=0;i<samples.length-1;i++){const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2)}
-   const geometry=new THREE.BufferGeometry();
-   geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-   geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setIndex(indices);geometry.computeVertexNormals();
-   const river=new THREE.Mesh(geometry,waterMat);river.receiveShadow=false;river.castShadow=false;river.frustumCulled=false;river.renderOrder=2;this.groups.paths.add(river);this.water.push(river);
-   for(const bank of [foamA,foamB]){
-    const foamCurve=new THREE.CatmullRomCurve3(bank,false,'catmullrom',.25);
-    const line=mesh(new THREE.TubeGeometry(foamCurve,120,.045,6,false),foamMat,this.groups.paths,[0,0,0]);
-    line.renderOrder=3;
-   }
-   // Pebble clusters and lily pads sit on the calmer edge of the water.
-   const padGeo=new THREE.CircleGeometry(.22,12),padMat=new THREE.MeshStandardMaterial({color:0x6da77a,roughness:.72,side:THREE.DoubleSide});
-   const pads=new THREE.InstancedMesh(padGeo,padMat,8),dummy=new THREE.Object3D();
-   for(let i=0;i<8;i++){
-    const t=.08+i*.117,p=curve.getPointAt(t);dummy.position.copy(p).add(V((i%2?1:-1)*1.45,.045,0));
-    dummy.rotation.set(-Math.PI/2,this.rng.range(0,6),0);dummy.scale.setScalar(this.rng.range(.65,1.25));dummy.updateMatrix();pads.setMatrixAt(i,dummy.matrix);
-   }
-   pads.frustumCulled=false;pads.instanceMatrix.needsUpdate=true;this.groups.paths.add(pads);
+  }
+  for(let i=0;i<samples.length-1;i++)for(let j=0;j<2;j++){const a=i*3+j,b=a+3;indices.push(a,b,a+1,b,b+1,a+1)}
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  const water=new THREE.Mesh(geometry,waterMaterial);water.name='River · '+river.id;water.frustumCulled=false;water.receiveShadow=false;water.renderOrder=1;this.groups.paths.add(water);this.water.push(water);
+  const bankMaterial=new THREE.MeshStandardMaterial({color:0x887b58,roughness:.92});
+  for(const sign of [-1,1]){
+   const points=samples.map((p,i)=>{const tangent=river.curve.getTangentAt(i/300),side=V(-tangent.z,0,tangent.x).normalize();return V(p.x+side.x*(half+.16)*sign,this.heightAt(p.x+side.x*(half+.16)*sign,p.z+side.z*(half+.16)*sign)+.02,p.z+side.z*(half+.16)*sign)});
+   const bankCurve=new THREE.CatmullRomCurve3(points,false,'centripetal',.5);
+   const bank=mesh(new THREE.TubeGeometry(bankCurve,220,.18,8,false),bankMaterial,this.groups.paths,[0,0,0]);bank.renderOrder=2;
+   const foam=mesh(new THREE.TubeGeometry(bankCurve,220,.035,6,false),new THREE.MeshBasicMaterial({color:0xbfe4d3,transparent:true,opacity:.42}),this.groups.paths,[0,.06,0]);foam.renderOrder=3;
+  }
+  this.riverCurve=river.curve;
+  for(const bridge of river.bridges||[])this.buildBridge(bridge);
+  // Seeded lily pads are positioned on the bank water margin, not floating in the meadow.
+  const padGeo=new THREE.CircleGeometry(.24,14),padMat=new THREE.MeshStandardMaterial({color:0x6eaa80,roughness:.75,side:THREE.DoubleSide}),pads=new THREE.InstancedMesh(padGeo,padMat,14),dummy=new THREE.Object3D();
+  for(let i=0;i<14;i++){
+   const p=river.curve.getPointAt(.07+i*.064),t=river.curve.getTangentAt(.07+i*.064),side=V(-t.z,0,t.x).normalize(),sign=i%2?1:-1;
+   dummy.position.set(p.x+side.x*sign*(half-.4),this.heightAt(p.x,p.z)-.18,p.z+side.z*sign*(half-.4));dummy.rotation.x=-Math.PI/2;dummy.rotation.z=this.rng.range(0,6);dummy.scale.setScalar(this.rng.range(.65,1.35));dummy.updateMatrix();pads.setMatrixAt(i,dummy.matrix);
+  }
+  pads.instanceMatrix.needsUpdate=true;pads.frustumCulled=false;this.groups.paths.add(pads);
+ }
+ buildBridge(bridge){
+  const route=this.definition.paths.find(p=>p.id===bridge.route);if(!route)return;
+  const position=bridge.position||route.curve.getPointAt(.5).toArray().filter((_,i)=>i!==1),x=position[0],z=position[1];
+  const tangent=route.curve.getTangentAt(.82),angle=-Math.atan2(tangent.z,tangent.x),group=new THREE.Group();
+  group.position.set(x,this.heightAt(x,z)+.16,z);group.rotation.y=angle;this.groups.paths.add(group);
+  const length=(this.definition.river?.width||4.8)+1.0,width=bridge.width||SCALE.bridgeWidth;
+  mesh(new THREE.BoxGeometry(length,.24,width),this.materials.bark,group,[0,0,0]);
+  const plankGeo=new THREE.BoxGeometry(length/12,.1,width*.94),planks=new THREE.InstancedMesh(plankGeo,this.materials.bark,12),dummy=new THREE.Object3D();
+  for(let i=0;i<12;i++){dummy.position.set(-length*.46+i*length*.92/11,.17,0);dummy.scale.set(.94,1,1);dummy.updateMatrix();planks.setMatrixAt(i,dummy.matrix)}
+  planks.instanceMatrix.needsUpdate=true;group.add(planks);
+  const railMaterial=this.materials.stone,railY=.75;
+  for(const side of [-1,1]){
+   mesh(new THREE.BoxGeometry(length,.16,.16),railMaterial,group,[0,railY,side*width*.47]);
+   for(let i=0;i<6;i++){mesh(new THREE.BoxGeometry(.14,.72,.14),railMaterial,group,[-length*.45+i*length*.18,.38,side*width*.47])}
   }
  }
- buildSlots(){
-  this.map.buildSlots.forEach((data,index)=>{const [x,y,z]=data.position,h=this.heightAt(x,z),group=new THREE.Group();group.position.set(x,h+.06,z);this.groups.slots.add(group);
-   const base=mesh(new THREE.CylinderGeometry(.55,.66,.2,8),this.materials.stone,group,[0,0,0]);const inlay=new THREE.Mesh(new THREE.TorusGeometry(.43,.035,8,32),new THREE.MeshStandardMaterial({color:data.bonus==='sacred-stone'?0xe7c879:0x9ed5a4,emissive:data.bonus==='sacred-stone'?0xa57836:0x2a7a4a,emissiveIntensity:.55,metalness:.7,roughness:.25}));inlay.rotation.x=Math.PI/2;inlay.position.y=.13;group.add(inlay);
-   const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.12,0),new THREE.MeshStandardMaterial({color:0xc4edce,emissive:0x69bb89,emissiveIntensity:.5,transparent:true,opacity:.8}));crystal.position.y=.26;group.add(crystal);
-   group.userData={kind:'build-slot',slot:index,data,occupied:false,bonus:data.bonus,crystal};base.userData.slotGroup=group;inlay.userData.slotGroup=group;crystal.userData.slotGroup=group;this.slotHitObjects.push(base,inlay,crystal);this.slots.push(group);
+ buildTerrain(){
+  const w=this.shellWidth,d=this.shellDepth,seg=Math.max(144,this.q.terrainSegments||112);
+  const geo=new THREE.PlaneGeometry(w,d,seg,Math.max(80,Math.floor(seg*d/w)));geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position,colors=new Float32Array(pos.count*3),color=new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),z=pos.getZ(i),height=this.heightAt(x,z);
+   pos.setY(i,height);
+   const patch=Math.sin(x*.11+z*.07+this.definition.seed*.0001)*.5+Math.cos(z*.16-x*.09)*.5;
+   const playable=Math.max(Math.abs(x)/(this.map.size.width*.5),Math.abs(z)/(this.map.size.depth*.5));
+   const forest=THREE.MathUtils.smoothstep(playable,.72,1.5);
+   const meadow=new THREE.Color('#5f9a4e'),floor=new THREE.Color('#3e6644'),sunlit=new THREE.Color('#91b95f');
+   color.copy(meadow).lerp(floor,forest*.62).lerp(sunlit,Math.max(0,patch)*.16);
+   color.multiplyScalar(THREE.MathUtils.clamp(.94+height*.045+patch*.045,.78,1.12));
+   colors[i*3]=color.r;colors[i*3+1]=color.g;colors[i*3+2]=color.b;
+  }
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexN buildSlots(){
+  this.map.buildSlots.forEach((data,index)=>{
+   const [x,,z]=data.position,h=this.heightAt(x,z),group=new THREE.Group();group.position.set(x,h+.08,z);this.groups.slots.add(group);
+   const base=mesh(new THREE.CylinderGeometry(1.04,1.2,.28,12),this.materials.stone,group,[0,0,0]);base.castShadow=true;base.receiveShadow=true;
+   const outer=new THREE.Mesh(new THREE.TorusGeometry(.98,.075,10,64),this.glowMaterial(data.bonus==='sacred-stone'?0xf2d38b:0xa5dfad,data.bonus==='sacred-stone'?0x9c7533:0x367b4c));
+   outer.rotation.x=Math.PI/2;outer.position.y=.17;group.add(outer);
+   const inner=new THREE.Mesh(new THREE.TorusGeometry(.69,.025,8,64),new THREE.MeshStandardMaterial({color:0xdec98c,metalness:.7,roughness:.32}));
+   inner.rotation.x=Math.PI/2;inner.position.y=.19;group.add(inner);
+   const crystal=mesh(new THREE.OctahedronGeometry(.18,1),new THREE.MeshPhysicalMaterial({color:0xc4edce,emissive:0x69bb89,emissiveIntensity:.7,transparent:true,opacity:.88}),group,[0,.36,0]);
+   group.userData={kind:'build-slot',slot:index,data,occupied:false,bonus:data.bonus,crystal,ring:outer};
+   base.userData.slotGroup=group;outer.userData.slotGroup=group;inner.userData.slotGroup=group;crystal.userData.slotGroup=group;
+   this.slotHitObjects.push(base,outer,inner,crystal);this.slots.push(group);
+   this.animated.push({object:crystal,kind:'slot-crystal',phase:index});
   });
  }
- buildHeartroot(){
-  const group=this.groups.heart;const y=this.heightAt(12.8,2.4);
-  const trunk=mesh(new THREE.CylinderGeometry(.38,.9,2.3,10),this.materials.bark,group,[12.8,y+1,2.4]);trunk.rotation.z=-.18;trunk.castShadow=true;
-  for(let i=0;i<9;i++){const a=i*Math.PI*2/9,root=mesh(new THREE.CylinderGeometry(.05,.2,1.8,7),this.materials.bark,group,[12.8+Math.cos(a)*.75,y+.2,2.4+Math.sin(a)*.75]);root.rotation.z=Math.cos(a)*.8;root.rotation.x=Math.sin(a)*.8;root.castShadow=true}
-  const coreMat=new THREE.MeshPhysicalMaterial({color:0x9de8ba,emissive:0x36c978,emissiveIntensity:2,roughness:.15,metalness:.1,transmission:.22,thickness:.6});
-  const core=mesh(new THREE.IcosahedronGeometry(.75,2),coreMat,group,[12.8,y+2.55,2.4]);this.animated.push({object:core,kind:'heart',phase:0});
-  for(let i=0;i<3;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(1.05+i*.22,.025,8,64),new THREE.MeshStandardMaterial({color:0xe7ce8c,emissive:0xb98740,emissiveIntensity:.8,metalness:.75,roughness:.25}));r.position.set(12.8,y+2.55,2.4);r.rotation.set(.8+i*.3,.4+i,.5);group.add(r);this.animated.push({object:r,kind:'orbit',speed:.25+i*.12,phase:i})}
-  const light=new THREE.PointLight(0x7ce0a4,12,12,2);light.position.set(12.8,y+3.1,2.4);group.add(light);this.lights.push(light);
+ buildSpawnPortal(){
+  const data=this.definition.spawnPortal,[x,,z]=data.position,h=this.heightAt(x,z),group=this.groups.portal;
+  group.position.set(x,h,z);group.rotation.y=data.rotation||0;
+  const stone=this.materials.stone,arch=new THREE.Group();group.add(arch);
+  mesh(new THREE.BoxGeometry(.56,data.height*.74,.72),stone,arch,[-data.width*.42,data.height*.37,0]);
+  mesh(new THREE.BoxGeometry(.56,data.height*.74,.72),stone,arch,[data.width*.42,data.height*.37,0]);
+  mesh(new THREE.BoxGeometry(data.width+.8,.62,.85),stone,arch,[0,data.height*.78,0]);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(data.height*.34,.22,14,64),new THREE.MeshPhysicalMaterial({color:0x8bdcc0,emissive:0x347d73,emissiveIntensity:1.45,roughness:.18,metalness:.1,transmission:.25,thickness:.6}));
+  ring.position.y=data.height*.39;arch.add(ring);ring.rotation.y=Math.PI/2;this.animated.push({object:ring,kind:'portal',phase:0});
+  const glyph=mesh(new THREE.TorusGeometry(data.height*.27,.035,8,56),this.glowMaterial(0xe2d19b,0xb18a42),group,[0,data.height*.39,.08]);glyph.rotation.y=Math.PI/2;
+  for(const side of [-1,1]){
+   const banner=mesh(new THREE.BoxGeometry(.035,2.1,.9),new THREE.MeshStandardMaterial({color:side<0?0x4c8a69:0x9976bd,roughness:.8,side:THREE.DoubleSide}),group,[side*data.width*.57,data.height*.52,0]);
+   this.animated.push({object:banner,kind:'sway',phase:side*.7,base:0});
+  }
+  this.portalPosition={x,y:h,z};
  }
  buildRuins(){
   const count=this.map.decor.ruins||6;for(let i=0;i<count;i++){const x=this.rng.range(-this.map.size.width*.5+1,this.map.size.width*.5-1),z=this.rng.range(-this.map.size.depth*.5+1,this.map.size.depth*.5-1);if(this.nearAnyPath(x,z,2.5)||this.nearSlot(x,z,1.8))continue;const y=this.heightAt(x,z),g=new THREE.Group();g.position.set(x,y,z);this.groups.decor.add(g);
@@ -303,6 +340,8 @@ export class DioramaWorld{
    else if(a.kind==='orbit'){o.rotation.y+=dt*a.speed;o.rotation.x+=dt*a.speed*.3}
    else if(a.kind==='beam')o.material.opacity=.03+Math.sin(time*.0005+a.phase)*.012;
    else if(a.kind==='beacon')o.rotation.y+=dt*.7;
+   else if(a.kind==='portal')o.rotation.z+=dt*.28;
+   else if(a.kind==='slot-crystal'){o.position.y=.36+Math.sin(time*.002+a.phase)*.035;o.rotation.y+=dt*.4}
   }
   for(let i=0;i<this.water.length;i++){const m=this.water[i];if(m.material.normalMap)m.material.normalMap.offset.x=(time*.000018)*(i?1:-1);m.position.y=Math.sin(time*.001+i)*.012}
   if(this.openWater){if(this.openWater.material.normalMap)this.openWater.material.normalMap.offset.x=time*.000009;this.openWater.position.y=-4.35+Math.sin(time*.00045)*.018}

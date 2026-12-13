@@ -33,10 +33,17 @@ export class RenderDoctor{
  }
  format(){
   const m=this.metrics;
-  return 'FANTASY VEIL · RENDER DOCTOR\n'+
+  const uploads=m.textureUploads===null?'N/A (renderer API)':String(m.textureUploads)+'/FRAME';
+  const draws=m.drawCalls===null||m.drawCalls===undefined?'N/A':m.drawCalls;
+  const triangles=m.triangles===null||m.triangles===undefined?'N/A':m.triangles;
+  const canvasOps=m.canvasOps===null||m.canvasOps===undefined?'N/A':m.canvasOps;
+  const renderCpu=m.renderCpuMs===null||m.renderCpuMs===undefined?'N/A':m.renderCpuMs.toFixed(2)+' ms';
+  return 'FANTASY VEIL · RENDER DOCTOR · '+(m.presentation||'RENDERER')+'\n'+
    'FRAME '+m.frame+' · '+m.fps.toFixed(1)+' FPS · '+m.frameMs.toFixed(2)+' ms\n'+
    'SIM '+m.simulatedEntities+' · TRACKED '+m.rendererEntities+' · VISIBLE '+m.visibleSprites+' · CULLED '+m.culledEntities+'\n'+
-   'ATLAS '+m.atlasPages+' PAGE(S) · '+m.atlasFrames+' FRAMES · UPLOADS '+m.textureUploads+'/FRAME\n'+
+   'ATLAS '+m.atlasPages+' PAGE(S) · '+m.atlasFrames+' FRAMES · UPLOADS '+uploads+'\n'+
+   'DRAW CALLS '+draws+' · TRIANGLES '+triangles+' · CANVAS OPS '+canvasOps+'\n'+
+   'RENDER CPU '+renderCpu+'\n'+
    'POOL ACQUIRE '+m.poolAcquires+' · RELEASE '+m.poolReleases+'\n'+
    'MAP BAKES '+m.mapBakes+' · ATLAS BAKES '+m.atlasBakes+' · POST-READY '+m.bakeAfterReady+'\n'+
    'DUPLICATE IDS '+m.duplicateIds+' · ERRORS '+m.errors+'\n'+

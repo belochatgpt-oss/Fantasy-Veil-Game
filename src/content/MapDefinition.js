@@ -23,9 +23,9 @@ const smoothstep=(a,b,value)=>{const t=clamp((value-a)/(b-a),0,1);return t*t*(3-
 const point3=point=>new THREE.Vector3(Number(point[0])||0,Number(point[1])||0,Number(point[2])||0);
 const point2=point=>[Number(point[0])||0,Number(point[1])||0];
 
-function makeCurve(points,closed=false){
+function makeCurve(points,closed=false,map=null,heightOffset=0){
   if(!Array.isArray(points)||points.length<2)throw new Error('A map path or river requires at least two control points.');
-  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],0,p[1])),closed,'centripetal',0.5);
+  const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],map?terrainHeightAt(map,p[0],p[1])+heightOffset:heightOffset,p[1])),closed,'centripetal',0.5);
   curve.arcLengthDivisions=512;
   curve.updateArcLengths();
   return curve;
@@ -75,12 +75,13 @@ export function createMapDefinition(map,{pathSamples=240,riverSamples=320}={}){
     if(entry.mergeInto&&!junction)throw new Error('Path '+entry.id+' references missing junction '+entry.mergeInto);
     const branchPoints=(entry.points||[]).map(point2);
     const fullPoints=junction?[...branchPoints,...junction.points.slice(1).map(point2)]:branchPoints;
-    const curve=makeCurve(fullPoints);
+    const lane=entry.lane||'ground',pathHeight=lane==='air'?(entry.height||4.2):0;
+    const curve=makeCurve(fullPoints,false,map,pathHeight);
     const samples=sampleCurve(curve,pathSamples);
-    const path={...entry,points:fullPoints,branchPoints,curve,samples,length:curve.getLength(),lane:entry.lane||'ground',height:entry.height||0};
+    const path={...entry,points:fullPoints,branchPoints,curve,samples,length:curve.getLength(),lane,height:pathHeight};
     paths.push(path);
     if(path.lane==='air'||!junction){
-      roadSegments.push({id:path.id,lane:path.lane,width:path.width||(path.lane==='air'?SCALE.airLaneWidth:SCALE.pathWidth),height:path.height,curve:makeCurve(path.lane==='air'?fullPoints:branchPoints),samples:sampleCurve(makeCurve(path.lane==='air'?fullPoints:branchPoints),pathSamples),routeId:path.id});
+      roadSegments.push({id:path.id,lane:path.lane,width:path.width||(path.lane==='air'?SCALE.airLaneWidth:SCALE.pathWidth),height:path.height,curve:makeCurve(path.lane==='air'?fullPoints:branchPoints,false,map,path.lane==='air'?path.height:0),samples:sampleCurve(makeCurve(path.lane==='air'?fullPoints:branchPoints,false,map,path.lane==='air'?path.height:0),pathSamples),routeId:path.id});
     }else{
       const branchCurve=makeCurve(branchPoints);
       roadSegments.push({id:path.id+'-branch',lane:'ground',width:path.width||SCALE.pathWidth,height:0,curve:branchCurve,samples:sampleCurve(branchCurve,pathSamples),routeId:path.id,junction:junction.id});
@@ -90,14 +91,14 @@ export function createMapDefinition(map,{pathSamples=240,riverSamples=320}={}){
   // own full spline. This prevents two full-width road ribbons overlapping.
   for(const junction of map.junctions||[]){
     if(junction.kind==='merge'&&Array.isArray(junction.points)&&junction.points.length>=2){
-      const curve=makeCurve(junction.points.map(point2));
+      const curve=makeCurve(junction.points.map(point2),false,map,0);
       roadSegments.push({id:'junction:'+junction.id,lane:'ground',width:junction.width||SCALE.pathWidth,
         height:0,curve,samples:sampleCurve(curve,pathSamples),junction:junction.id,routeId:null});
     }
   }
   let river=null;
   if(map.river?.points?.length>=2){
-    const points=map.river.points.map(point2),curve=makeCurve(points);
+    const points=map.river.points.map(point2),curve=makeCurve(points,false,map,-.24);
     river={...map.river,points,curve,samples:sampleCurve(curve,riverSamples),
       width:clamp(map.river.width||5,SCALE.riverWidth.min,SCALE.riverWidth.max)};
   }
